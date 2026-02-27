@@ -20,7 +20,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import lx
 
-
 # Copy Modo item into clipboard
 def copy(clip):
     if len(clip.polygon_ids) == 0:
@@ -81,4 +80,4 @@ def paste(clip, uv_sets):
             for i in range(p.VertexCount()):
                 point_id = p.VertexByIndex(i)
                 uv = values[i]
-                    clip.setUV(vmap, p, point_id, uv)
+                clip.setUV(vmap, p, point_id, uv)

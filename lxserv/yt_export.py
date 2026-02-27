@@ -1,7 +1,4 @@
-#python
-
 '''
-
 YT-Bridge for Modo
 
 Copyright (C) 2026 Yoshiaki Tazaki All Rights Reserved

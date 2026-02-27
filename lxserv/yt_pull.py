@@ -24,7 +24,6 @@ import lx
 import lxu.command
 import logging
 import yt_clipboard
-import yt_prefs
 
 class BridgePull(lxu.command.BasicCommand):
     def __init__(self):

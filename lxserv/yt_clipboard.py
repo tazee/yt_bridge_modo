@@ -24,8 +24,8 @@ import modo
 
 from datetime import datetime
 
-from . import yt_item
-from . import yt_file
+import yt_item
+import yt_file
 
 # Clipboard Class。
 class Clipboard:
@@ -41,7 +41,7 @@ class Clipboard:
             },
             'objects': []
         }
-        self.obj = None
+        self.item = None
         self.mesh = None
         self.vertex_ids = []
         self.edge_ids = []
@@ -62,10 +62,10 @@ class Clipboard:
         self.deselect_after_copy = False
         self.filename = None
         self.context = None
-        self.selected = 0
         self.import_types = []
         self.error = None
         self.selected_only = False
+        self.scene = modo.Scene()
     
     def clear(self):
         self.materials.clear()
@@ -74,7 +74,7 @@ class Clipboard:
         self.polygon_ids.clear()
         self.vmap_ids.clear()
         self.data['objects'].clear()
-        self.objects.clear()
+        self.items.clear()
 
     def is_empty(self):
         obj_datas = self.data.get('objects', [])
@@ -87,6 +87,48 @@ class Clipboard:
     def reverse_face_winding(self):
         rev = True if self.data.get('metadata', {}).get('coordinate_system', '').lower().find('lh') >= 0 else False
         return rev
+
+
+    # The main function of Copy operation
+    def copy(self, items):
+        self.clear()
+
+        if items is not None:
+            self.items = [item for item in items]
+
+        for item in self.items:
+            self.data['objects'].append(yt_item.copy(self, item))
+        yt_item.copy_parents(self)
+    
+    # The main function of Paste operation
+    def paste(self):
+        if self.data is None:
+            return None
+
+        self.items.clear()
+
+        if self.data.get('type') != 'CPMF' or not self.data.get('version', '').startswith('1.'):
+            # backwards compatible: accept 'cpmf_version' or 'version' keys
+            if not (self.data.get('cpmf_version', '').startswith('1.') or self.data.get('version', '').startswith('1.')):
+                print('Clipboard/file JSON is not CPMF v1.x')
+                return None
+    
+        for obj_data in self.data.get('objects', []):
+            self.item = None
+            yt_item.paste(self, obj_data)
+
+        if self.import_transform:
+            yt_item.paste_parents(self)
+
+    # Read scene from clipboard file
+    def read(self, context, format='BINARY', filename=None):
+        self.context = context
+        return yt_file.read(self, format=format, filename=filename)
+
+    # Write scene to clipboard file
+    def write(self, context, format='BINARY', filename=None):
+        self.context = context
+        return yt_file.write(self, format=format, filename=filename)
     
     def getRotOrder(self):
         locator = lx.object.Locator(self.item)
@@ -125,50 +167,6 @@ class Clipboard:
         else:
             rot_order = 5
         chan_write.Integer(xfrm, chan, rot_order)
-
-
-    # The main function of Copy operation
-    def copy(self, items):
-        self.clear()
-        self.scene = modo.Scene()
-
-        if items is not None:
-            self.items = [item for item in items]
-
-        for item in self.items:
-            self.data['objects'].append(yt_item.copy(self, item))
-        yt_item.copy_parents(self)
-    
-    # The main function of Paste operation
-    def paste(self):
-        if self.data is None:
-            return None
-
-        self.items.clear()
-        self.scene = modo.Scene()
-
-        if self.data.get('type') != 'CPMF' or not self.data.get('version', '').startswith('1.'):
-            # backwards compatible: accept 'cpmf_version' or 'version' keys
-            if not (self.data.get('cpmf_version', '').startswith('1.') or self.data.get('version', '').startswith('1.')):
-                print('Clipboard/file JSON is not CPMF v1.x')
-                return None
-    
-        for obj_data in self.data.get('objects', []):
-            self.item = None
-            yt_item.paste(self, obj_data)
-
-        if self.import_transform:
-            yt_item.paste_parents(self)
-
-    # Read scene from clipboard file
-    def read(self, context, format='BINARY', filename=None):
-        self.context = context
-        return yt_file.read(self, format=format, filename=filename)
-
-    # Write scene to clipboard file
-    def write(self, context, format='BINARY', filename=None):
-        self.context = context
-        return yt_file.write(self, format=format, filename=filename)
 
     def selected(self, v):
         return v.TestMarks(self.mark_select)

@@ -20,7 +20,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import lx
 
-
 # Copy Modo item into clipboard
 def copy(clip):
     if len(clip.polygon_ids) == 0:

@@ -20,7 +20,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import lx
 
-from . import yt_xfrm
+import yt_xfrm
 
 # Copy Modo item into clipboard
 def copy(clip):
@@ -44,4 +44,4 @@ def paste(clip, positions):
     for i, p in enumerate(positions):
         v = yt_xfrm.convert_vector_from_coord(p, coord)
         v *= unit_scale
-        id = clip.newPoint((v.x, v.y, v.z))
+        clip.newPoint((v.x, v.y, v.z))

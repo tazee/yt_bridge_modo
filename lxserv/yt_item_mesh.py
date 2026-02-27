@@ -20,18 +20,18 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import lx
 
-from . import yt_material
-from . import yt_vertices
-from . import yt_edges
-from . import yt_polygons
-from . import yt_uv_sets
-from . import yt_vertex_shapes
-from . import yt_vertex_groups
-from . import yt_edge_freestyle
-from . import yt_face_freestyle
-from . import yt_colors
-from . import yt_selection_sets
-from . import yt_xfrm
+import yt_materials
+import yt_vertices
+import yt_edges
+import yt_polygons
+import yt_uv_sets
+import yt_vertex_shapes
+import yt_vertex_groups
+import yt_edge_freestyle
+import yt_face_freestyle
+import yt_colors
+import yt_selection_sets
+import yt_xfrm
 
 # Copy Modo item into clipboard
 def copy(clip, item):

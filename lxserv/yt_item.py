@@ -21,10 +21,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 import lx
 import modo
 
-from . import yt_item_mesh
-from . import yt_item_camera
-from . import yt_item_light
-from . import yt_item_locator
+import yt_item_mesh
+import yt_item_camera
+import yt_item_light
+import yt_item_locator
 
 # Copy Modo item into clipboard
 def copy(clip, item):

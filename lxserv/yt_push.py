@@ -24,7 +24,7 @@ import lx
 import lxu.command
 import modo
 
-from . import yt_clipboard
+import yt_clipboard
 
 class BridgePush(lxu.command.BasicCommand):
 
@@ -48,9 +48,9 @@ class BridgePush(lxu.command.BasicCommand):
         push_objects = lx.eval("yt_bridge.settings push_objects:?")
 
         items = []
-        for item in self.scene.items():
+        for item in clip.scene.items():
             modo_item = modo.Item(item)
-            if self.itemTypeTest(modo_item, lx.symbol.sITYPE_LOCATOR) == False:
+            if clip.itemTypeTest(modo_item, lx.symbol.sITYPE_LOCATOR) == False:
                 continue
             if push_objects == 'ALL_MESHES' or push_objects == 'SELECTED_FACES':
                 if modo_item.type != lx.symbol.sITYPE_MESH:

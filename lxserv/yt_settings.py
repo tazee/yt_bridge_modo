@@ -116,7 +116,7 @@ class BridgePersistData(object):
         try:
             return self.pull_mesh_val.GetInt(0)
         except:
-            return 0
+            return 1
 
     def set_pull_mesh(self, pull_mesh):
         self.pull_mesh.Append()
@@ -126,7 +126,7 @@ class BridgePersistData(object):
         try:
             return self.pull_curve_val.GetInt(0)
         except:
-            return 0
+            return 1
 
     def set_pull_curve(self, pull_curve):
         self.pull_curve.Append()
@@ -136,7 +136,7 @@ class BridgePersistData(object):
         try:
             return self.pull_light_val.GetInt(0)
         except:
-            return 0
+            return 1
 
     def set_pull_light(self, pull_light):
         self.pull_light.Append()
@@ -146,7 +146,7 @@ class BridgePersistData(object):
         try:
             return self.pull_camera_val.GetInt(0)
         except:
-            return 0
+            return 1
 
     def set_pull_camera(self, pull_camera):
         self.pull_camera.Append()
@@ -156,7 +156,7 @@ class BridgePersistData(object):
         try:
             return self.pull_armature_val.GetInt(0)
         except:
-            return 0
+            return 1
 
     def set_pull_armature(self, pull_armature):
         self.pull_armature.Append()
@@ -166,7 +166,7 @@ class BridgePersistData(object):
         try:
             return self.pull_empty_val.GetInt(0)
         except:
-            return 0
+            return 1
 
     def set_pull_empty(self, pull_empty):
         self.pull_empty.Append()
@@ -186,7 +186,7 @@ class BridgePersistData(object):
         try:
             return self.pull_transform_val.GetInt(0)
         except:
-            return 0
+            return 1
 
     def set_pull_transform(self, pull_transform):
         self.pull_transform.Append()
@@ -335,7 +335,7 @@ class CmdBridgeSettings(lxu.command.BasicCommand):
     def basic_Execute(self, msg, flags):
         lx.out("YT-Bridge Settings: executing")
         if self.dyna_IsSet(0):
-            persist_data.set_type(self.dyna_String(0))
+            persist_data.set_format(self.dyna_String(0))
         if self.dyna_IsSet(1):
             persist_data.set_push_objects(self.dyna_String(1))
         if self.dyna_IsSet(2):
