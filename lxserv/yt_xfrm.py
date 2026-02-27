@@ -1,0 +1,185 @@
+'''
+YT-Bridge for Modo
+
+Copyright (C) 2026 Yoshiaki Tazaki All Rights Reserved
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+'''
+
+import modo
+
+
+# ---------- (the other utility functions are the same as in the v1.5 code) ----------
+# For brevity, core functions (coordinate conversion, material helpers, gatherers, etc.)
+# are taken from the previous v1.5 implementation. We'll include them here verbatim
+# so the addon is clip-contained.
+# ---------- Coordinate conversion helpers ----------
+#
+# Modo (Y-Up) -> Blender (Z-Up)
+M2B = modo.Matrix3((
+    (1.0, 0.0,  0.0), # x_rh
+    (0.0, 0.0, -1.0), # z_rh
+    (0.0, 1.0,  0.0), #-y_rh
+))
+
+# Blender (Z-Up) -> Modo (Y-Up)
+B2M= modo.Matrix3((
+    (1.0, 0.0,  0.0),
+    (0.0, 0.0,  1.0),
+    (0.0, -1.0, 0.0),
+))
+
+# Modo (Y-Up, Right Hand) -> LightWave (Y-Up, Left Hand)
+M2L = modo.Matrix3((
+    (1.0, 0.0,  0.0), # x_rh
+    (0.0, 1.0,  0.0), # y_rh
+    (0.0, 0.0, -1.0), #-z_rh
+))
+L2M = M2L.inverted()
+
+def mat3_mul_vec3(M, v):
+    """
+    M: Modo Matrix3 オブジェクト（3x3行列）
+    v: (x, y, z) のタプル または Vector3
+
+    戻り値: (x', y', z') のタプル
+    """
+    x = M[0][0] * v[0] + M[0][1] * v[1] + M[0][2] * v[2]
+    y = M[1][0] * v[0] + M[1][1] * v[1] + M[1][2] * v[2]
+    z = M[2][0] * v[0] + M[2][1] * v[1] + M[2][2] * v[2]
+
+    return modo.Vector3((x, y, z))
+
+
+# --- Vector conversion ---
+def convert_vector_from_coord(vec, src_coord):
+    if not src_coord:
+        return modo.Vector3(vec)
+
+    key = src_coord.lower()
+    v = modo.Vector3(vec)
+
+    # Blender → Modo
+    if "z_up_rh" in key:
+        return mat3_mul_vec3(B2M, v)
+    elif "y_up_lh" in key:
+        return mat3_mul_vec3(L2M, v)
+
+    # Already Modo space
+    return v
+
+# --- Quaternion conversion ---
+def convert_quaternion_from_coord(q_in, src_coord):
+    if not src_coord or "y_up_rh" in src_coord.lower():
+        return modo.Quaternion((q_in[0], q_in[1], q_in[2], q_in[3]))
+
+    # Quaternion → Matrix
+    Rb = modo.Quaternion((q_in[0], q_in[1], q_in[2], q_in[3])).toMatrix3()
+
+    # Blender rotation → Modo rotation
+    if "z_up_rh" in src_coord.lower():
+        Rm = B2M * Rb * M2B
+    elif "y_up_lh" in src_coord.lower():
+        Rm = L2M * Rb * L2B
+    else:
+        return modo.Quaternion((q_in[0], q_in[1], q_in[2], q_in[3]))
+
+    # Matrix → Quaternion
+    return modo.Quaternion.fromMatrix3(Rm)
+
+
+# --- Transform conversion (Location / Rotation / Scale) ---
+def convert_matrix_transform_from_coord(translation, rotation_quat, scale, src_coord):
+    t = convert_vector_from_coord(translation, src_coord)
+    q = convert_quaternion_from_coord(rotation_quat, src_coord)
+    s = modo.Vector3(scale)
+    return t, q, s
+
+def get_object_matrix(obj_data):
+    obj_transform = obj_data.get('object_transform', {})
+    loc = obj_transform.get('translation', [0.0, 0.0, 0.0])
+    scl = obj_transform.get('scale', [1.0, 1.0, 1.0])
+    rotation_quat = obj_transform.get('rotation_quat', [1, 0, 0, 0])
+    w, x, y, z = rotation_quat
+    quat = modo.Quaternion((x, y, z, w))
+    mat_rot = quat.toMatrix4()
+    mat_loc = modo.Matrix4()
+    mat_loc[0][3] = loc[0]
+    mat_loc[1][3] = loc[1]
+    mat_loc[2][3] = loc[2]
+    mat_scl = modo.Matrix4()
+    mat_scl[0][0] = scl[0]
+    mat_scl[1][1] = scl[1]
+    mat_scl[2][2] = scl[2]
+    matrix = mat_loc * mat_rot * mat_scl
+    return matrix
+
+def set_matrix_world(clip, obj_data):
+    clip.matrix_world = get_object_matrix(obj_data)
+    while obj_data.get('parent', None) is not None:
+        parent_index = obj_data.get('parent', None)
+        obj_data = clip.data.get('objects', [])[parent_index]
+        clip.matrix_world = clip.matrix_world * get_object_matrix(obj_data)
+
+# set object transform
+def set_object_transform(clip, obj_data):
+    coord = clip.data.get('metadata', {}).get('coordinate_system', '').lower()
+    obj_transform = obj_data.get('object_transform', {})
+    modo_item = modo.LocatorSuperType(clip.item)
+    clip.items.append(modo_item)
+    if 'y_up_rh' in coord:
+        modo_item.position.set(obj_transform.get('translation', [0.0, 0.0, 0.0]))
+        modo_item.scale.set(obj_transform.get('scale', [1.0, 1.0, 1.0]))
+        rotation_euler = obj_transform.get('rotation_euler')
+        rotation_quat = obj_transform.get('rotation_quat')
+        if rotation_euler is not None:
+            x, y, z, order = rotation_euler
+            modo_item.rotation.set([x, y, z])
+        if rotation_quat is not None:
+            w, x, y, z = rotation_quat
+            quat = modo.Quaternion((x, y, z, w))
+            modo_item.rotation.set(quat.asEuler())
+    else:
+        loc = modo.Vector3(obj_transform.get('translation', [0.0, 0.0, 0.0]))
+        scl = modo.Vector3(obj_transform.get('scale', [1.0, 1.0, 1.0]))
+        rotation_quat = obj_transform.get('rotation_quat', [1, 0, 0, 0])
+        # The order of elements is different between Blender and Modo
+        # Blender: mathutils.Quaternion (w, x, y, z)
+        # Modo: modo.Quaternion (x, y, z, w)
+        w, x, y, z = rotation_quat
+        quat = modo.Quaternion((x, y, z, w))
+        mat_rot = quat.toMatrix4()
+        mat_loc = modo.Matrix4()
+        mat_loc[0][3] = loc[0]
+        mat_loc[1][3] = loc[1]
+        mat_loc[2][3] = loc[2]
+        mat_scl = modo.Matrix4()
+        mat_scl[0][0] = scl[0]
+        mat_scl[1][1] = scl[1]
+        mat_scl[2][2] = scl[2]
+        # Restore matrix_local from Blender
+        matrix = mat_loc * mat_rot * mat_scl
+        #print(f"** matrix_local {matrix}")
+        matrix.transpose()
+        if 'z_up_rh' in coord:
+            matrix = modo.Matrix4(B2M) * matrix * modo.Matrix4(M2B)
+        elif 'y_up_lh' in coord:
+            matrix = modo.Matrix4(L2M) * matrix * modo.Matrix4(M2L)
+        pos = matrix.position
+        scl = [modo.Vector3(matrix[i]).length() for i in range(3)]
+        #print(f"** postion {pos} scl {scl} euler {matrix.asEuler()}")
+        modo_item.position.set(pos)
+        modo_item.scale.set(scl)
+        modo_item.rotation.set(matrix.asEuler())

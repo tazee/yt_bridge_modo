@@ -1,0 +1,428 @@
+'''
+YT-Bridge for Modo
+
+Copyright (C) 2026 Yoshiaki Tazaki All Rights Reserved
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <http://www.gnu.org/licenses/>.
+'''
+
+import lx
+import lxu
+import lxifc
+import modo
+
+from datetime import datetime
+
+from . import yt_item
+from . import yt_file
+
+# Clipboard Class。
+class Clipboard:
+    def __init__(self):
+        self.data = {
+            'type': 'CPMF',
+            'version': '1.0',
+            'metadata': {
+                'source_app': 'Modo',
+                'coordinate_system': 'y_up_rh',
+                'unit_scale': 1.0,
+                'timestamp': datetime.utcnow().isoformat() + 'Z'
+            },
+            'objects': []
+        }
+        self.obj = None
+        self.mesh = None
+        self.vertex_ids = []
+        self.edge_ids = []
+        self.polygon_ids = []
+        self.vmap_ids = []
+        self.materials = []
+        self.mark_select = None
+        self.selType = None
+        self.base_nvert = 0
+        self.items = []
+        self.select_pasted = False
+        self.deselect_before_paste = True
+        self.new_obj = True
+        self.dup_obj = False
+        self.source_obj = None
+        self.replace_material = False
+        self.import_transform = True
+        self.deselect_after_copy = False
+        self.filename = None
+        self.context = None
+        self.selected = 0
+        self.import_types = []
+        self.error = None
+        self.selected_only = False
+    
+    def clear(self):
+        self.materials.clear()
+        self.vertex_ids.clear()
+        self.edge_ids.clear()
+        self.polygon_ids.clear()
+        self.vmap_ids.clear()
+        self.data['objects'].clear()
+        self.objects.clear()
+
+    def is_empty(self):
+        obj_datas = self.data.get('objects', [])
+        if len(obj_datas) == 0:
+            return True
+        else:
+            return False
+
+    # check if face winding needs to be reversed
+    def reverse_face_winding(self):
+        rev = True if self.data.get('metadata', {}).get('coordinate_system', '').lower().find('lh') >= 0 else False
+        return rev
+    
+    def getRotOrder(self):
+        locator = lx.object.Locator(self.item)
+        xfrm = locator.GetTransformItem(lx.symbol.iXFRM_ROTATION)
+        chan = xfrm.ChannelLookup(lx.symbol.sICHAN_ROTATION_ORDER)
+        chan_read = lx.object.ChannelRead(self.scene.Channels(None, 0.0))
+        rot_order = chan_read.Integer(xfrm, chan)
+        if rot_order == 0:
+            return 'XYZ'
+        elif rot_order == 1:
+            return 'XZY'
+        elif rot_order == 2:
+            return 'YXZ'
+        elif rot_order == 3:
+            return 'YZX'
+        elif rot_order == 4:
+            return 'ZXY'
+        else:
+            return 'ZYX'
+    
+    def setRotOrder(self, order):
+        locator = lx.object.Locator(self.item)
+        xfrm = locator.GetTransformItem(lx.symbol.iXFRM_ROTATION)
+        chan = xfrm.ChannelLookup(lx.symbol.sICHAN_ROTATION_ORDER)
+        chan_write = lx.object.ChannelWrite(self.scene.Channels(None, 0.0))
+        if order == 'XYZ':
+            rot_order = 0
+        elif order == 'XZY':
+            rot_order = 1
+        elif order == 'YXZ':
+            rot_order = 2
+        elif order == 'YZX':
+            rot_order = 3
+        elif order == 'ZXY':
+            rot_order = 4
+        else:
+            rot_order = 5
+        chan_write.Integer(xfrm, chan, rot_order)
+
+
+    # The main function of Copy operation
+    def copy(self, items):
+        self.clear()
+        self.scene = modo.Scene()
+
+        if items is not None:
+            self.items = [item for item in items]
+
+        for item in self.items:
+            self.data['objects'].append(yt_item.copy(self, item))
+        yt_item.copy_parents(self)
+    
+    # The main function of Paste operation
+    def paste(self):
+        if self.data is None:
+            return None
+
+        self.items.clear()
+        self.scene = modo.Scene()
+
+        if self.data.get('type') != 'CPMF' or not self.data.get('version', '').startswith('1.'):
+            # backwards compatible: accept 'cpmf_version' or 'version' keys
+            if not (self.data.get('cpmf_version', '').startswith('1.') or self.data.get('version', '').startswith('1.')):
+                print('Clipboard/file JSON is not CPMF v1.x')
+                return None
+    
+        for obj_data in self.data.get('objects', []):
+            self.item = None
+            yt_item.paste(self, obj_data)
+
+        if self.import_transform:
+            yt_item.paste_parents(self)
+
+    # Read scene from clipboard file
+    def read(self, context, format='BINARY', filename=None):
+        self.context = context
+        return yt_file.read(self, format=format, filename=filename)
+
+    # Write scene to clipboard file
+    def write(self, context, format='BINARY', filename=None):
+        self.context = context
+        return yt_file.write(self, format=format, filename=filename)
+
+    def selected(self, v):
+        return v.TestMarks(self.mark_select)
+
+    def selected_point(self, id):
+        v = self.Point(id)
+        return v.TestMarks(self.mark_select)
+
+    def selected_polygonn(self, id):
+        p = self.Polygon(id)
+        return p.TestMarks(self.mark_select)
+
+    def select_edge(self, vertices):
+        i0, i1 = vertices[0], vertices[1]
+        if i0 >= len(self.vertex_ids) or i1 >= len(self.vertex_ids):
+            return None
+        id0 = self.vertex_ids[i0]
+        id1 = self.vertex_ids[i1]
+        if id0 is None or id1 is None:
+            return None
+        self.edge_accessor.SelectEndpoints(id0, id1)
+        return self.edge_accessor
+
+    def index(self, v):
+        return self.vertex_indices[v.Index()]
+    
+    def lookupMap(self, map_type, name):
+        for vmap_id in self.vmap_ids:
+            vmap = self.VMap(vmap_id)
+            try:
+                vmap_name = vmap.Name()
+            except:
+                continue
+            if vmap.Type() == map_type and vmap_name == name:
+                return vmap
+        return None
+    
+    def lookupMapAny(self, map_type):
+        for vmap_id in self.vmap_ids:
+            vmap = self.VMap(vmap_id)
+            if vmap.Type() == map_type:
+                return vmap
+        return None
+
+    def addMap(self, map_type, name):
+        id = self.map_accessor.New(map_type, name)
+        self.vmap_ids.append(id)
+        return self.VMap(id)
+    
+    def newPoint(self, pos):
+        id = self.point_accessor.New(pos)
+        self.vertex_ids.append(id)
+        return self.Point(id)
+    
+    def newPolygon(self, vertices):
+        points_storage = lx.object.storage()
+        points_storage.setType('p')
+        points_storage.setSize(len(vertices))
+        points_storage.set(vertices)
+        id = self.polygon_accessor.New(lx.symbol.iPTYP_FACE, points_storage, len(vertices), 0)
+        self.polygon_ids.append(id)
+        return self.Polygon(id)
+
+    def getWeight(self, vmap, v):
+        storage = lx.object.storage()
+        storage.setType('f')
+        storage.setSize(1)
+        if v.MapValue(vmap.ID(), storage) == False:
+            return None
+        return storage.get()
+
+    def getPick(self, vmap, v):
+        storage = lx.object.storage()
+        storage.setType('f')
+        storage.setSize(1)
+        if v.MapValue(vmap.ID(), storage) == False:
+            return False
+        return True
+
+    def getEdgePick(self, vmap, e):
+        storage = lx.object.storage()
+        storage.setType('f')
+        storage.setSize(1)
+        if e.MapValue(vmap.ID(), storage) == False:
+            return False
+        return True
+
+    def getUV(self, vmap, p, point_id):
+        storage = lx.object.storage()
+        storage.setType('f')
+        storage.setSize(2)
+        if p.MapEvaluate(vmap.ID(), point_id, storage) == False:
+            return [0.0, 0.0]
+        return storage.get()
+
+    def getColor(self, vmap, p, point_id):
+        storage = lx.object.storage()
+        storage.setType('f')
+        storage.setSize(4)
+        if p.MapEvaluate(vmap.ID(), point_id, storage) == False:
+            return None
+        rgba = storage.get()
+        if vmap.Type() == lx.symbol.i_VMAP_RGB:
+            return (rgba[0], rgba[1], rgba[2], 1.0)
+        else:
+            return rgba
+
+    def getAbsolutePosition(self, vmap, v):
+        storage = lx.object.storage()
+        storage.setType('f')
+        storage.setSize(3)
+        if v.MapValue(vmap.ID(), storage) == False:
+            return None
+        if vmap.Type() == lx.symbol.i_VMAP_MORPH:
+            pos = v.Pos()
+            return [storage[0] + pos[0], storage[1] + pos[1], storage[2] + pos[2]]
+        else:
+            return [storage[0], storage[1], storage[2]]
+
+    def setWeight(self, vmap, v, weight):
+        storage = lx.object.storage()
+        storage.setType('f')
+        storage.setSize(1)
+        storage.set([weight])
+        v.SetMapValue(vmap.ID(), storage)
+
+    def setMorph(self, vmap, v, pos):
+        storage = lx.object.storage()
+        storage.setType('f')
+        storage.setSize(3)
+        storage.set(pos)
+        v.SetMapValue(vmap.ID(), storage)
+
+    def setUV(self, vmap, p, point_id, uv):
+        storage = lx.object.storage()
+        storage.setType('f')
+        storage.setSize(2)
+        storage.set(uv)
+        p.SetMapValue(point_id, vmap.ID(), storage)
+
+    def setCornerColor(self, vmap, p, point_id, color):
+        storage = lx.object.storage()
+        storage.setType('f')
+        storage.setSize(4)
+        storage.set(color)
+        p.SetMapValue(point_id, vmap.ID(), storage)
+
+    def setPointColor(self, vmap, v, color):
+        storage = lx.object.storage()
+        storage.setType('f')
+        storage.setSize(4)
+        storage.set(color)
+        v.SetMapValue(vmap.ID(), storage)
+
+    def setEdgePick(self, vmap, e):
+        storage = lx.object.storage()
+        storage.setType('f')
+        storage.setSize(1)
+        e.SetMapValue(vmap.ID(), storage)
+
+    def setVertexPick(self, vmap, v):
+        storage = lx.object.storage()
+        storage.setType('f')
+        storage.setSize(1)
+        v.SetMapValue(vmap.ID(), storage)
+
+    def setSubdivWeight(self, vmap, e, weight):
+        storage = lx.object.storage()
+        storage.setType('f')
+        storage.setSize(1)
+        storage.set([weight])
+        e.SetMapValue(vmap.ID(), storage)
+
+    def PointByIndex(self, index):
+        self.point_accessor.SelectByIndex(index)
+        return self.point_accessor
+
+    def PolygonByIndex(self, index):
+        self.polygon_accessor.SelectByIndex(index)
+        return self.polygon_accessor
+
+    def EdgeByIndex(self, index):
+        self.edge_accessor.SelectByIndex(index)
+        return self.edge_accessor
+
+    def EdgeEndpoints(self, id0, id1):
+        self.edge_accessor.SelectEndpoints(id0, id1)
+        return self.edge_accessor
+
+    def Point(self, id):
+        self.point_accessor.Select(id)
+        return self.point_accessor
+
+    def Edge(self, id):
+        self.edge_accessor.Select(id)
+        return self.edge_accessor
+
+    def Polygon(self, id):
+        self.polygon_accessor.Select(id)
+        return self.polygon_accessor
+
+    def VMap(self, id):
+        self.map_accessor.Select(id)
+        return self.map_accessor
+
+    def MaterialTag(self, p):
+        loc = lx.object.StringTag(p)
+        try:
+            tag = loc.Get(lx.symbol.i_POLYTAG_MATERIAL)
+        except:
+            tag = None
+        return tag
+
+    def setMaterialTag(self, p, tag):
+        loc = lx.object.StringTag(p)
+        return loc.Set(lx.symbol.i_POLYTAG_MATERIAL, tag)
+
+    def PickTag(self, p):
+        loc = lx.object.StringTag(p)
+        try:
+            tag = loc.Get(lx.symbol.i_POLYTAG_PICK)
+        except:
+            tag = None
+        return tag
+
+    def setPickTag(self, p, tag):
+        loc = lx.object.StringTag(p)
+        return loc.Set(lx.symbol.i_POLYTAG_PICK, tag)
+
+    def PartTag(self, p):
+        loc = lx.object.StringTag(p)
+        try:
+            tag = loc.Get(lx.symbol.i_POLYTAG_PART)
+        except:
+            tag = None
+        return tag
+
+    def setPartTag(self, p, tag):
+        loc = lx.object.StringTag(p)
+        return loc.Set(lx.symbol.i_POLYTAG_PART, tag)
+   
+    # test if item type or superType is equal to test
+    def itemTypeTest(self, modo_item, test):
+        scene_svc = lx.service.Scene()
+        type_id = scene_svc.ItemTypeLookup(modo_item.type)
+        while type_id:
+            if test == scene_svc.ItemTypeName(type_id):
+                return True
+            type_id = scene_svc.ItemTypeSuper(type_id)
+        return False
+
+    # Lookup object in the current scene based on the clipboard data
+    def lookup_item(self, name, type):
+        for item in self.scene.items():
+            if item.name == name and item.type == type:
+                return item
+        return None
