@@ -147,10 +147,11 @@ def set_object_transform(clip, obj_data):
         if rotation_euler is not None:
             x, y, z, order = rotation_euler
             modo_item.rotation.set([x, y, z])
-        if rotation_quat is not None:
+        elif rotation_quat is not None:
             w, x, y, z = rotation_quat
             quat = modo.Quaternion((x, y, z, w))
-            modo_item.rotation.set(quat.asEuler())
+            mat3 = quat.toMatrix3()
+            modo_item.rotation.set(mat3.asEuler())
     else:
         loc = modo.Vector3(obj_transform.get('translation', [0.0, 0.0, 0.0]))
         scl = modo.Vector3(obj_transform.get('scale', [1.0, 1.0, 1.0]))

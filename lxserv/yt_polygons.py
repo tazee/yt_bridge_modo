@@ -28,7 +28,7 @@ def copy(clip):
     for id in clip.polygon_ids:
         p = clip.Polygon(id)
         p_attrs = {
-            'material_index': clip.get_material_index(clip.MaterialTag(p), clip.materials)
+            'material_index': get_material_index(clip.MaterialTag(p), clip.materials)
         }
         if clip.is_keyhole(p):
             count = p.GenerateTriangles()
@@ -75,3 +75,10 @@ def paste(clip, polygons, materials):
             except Exception:
                 pass
         count += 1
+
+
+def get_material_index(name, material_out):
+    for i, mat in enumerate(material_out):
+        if mat['name'] == name:
+            return i
+    return 0

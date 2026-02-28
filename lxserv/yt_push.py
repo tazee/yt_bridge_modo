@@ -58,6 +58,7 @@ class BridgePush(lxu.command.BasicCommand):
             if push_objects == 'SELECTED_OBJECTS' or push_objects == 'SELECTED_FACES':
                 if not modo_item.selected:
                     continue
+            print(f"Item: {modo_item.name} Type: {modo_item.type} Selected: {modo_item.selected}")
             items.append(modo_item)
 
         if push_objects == 'SELECTED_FACES':
@@ -65,7 +66,7 @@ class BridgePush(lxu.command.BasicCommand):
 
         clip.copy(items)
         clip.write(format=format)
-        lx.out(f"YT-Bridge: Push scene to clipboard {format}")
+        lx.out(f"YT-Bridge: Push scene to temporary file {clip.filename}")
 
     def cmd_Query(self, index, vaQuery):
         lx.notimpl()

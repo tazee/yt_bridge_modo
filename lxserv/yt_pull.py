@@ -48,18 +48,24 @@ class BridgePull(lxu.command.BasicCommand):
             return
 
         pull_mesh = lx.eval("yt_bridge.settings pull_mesh:?")
+        pull_curve = lx.eval("yt_bridge.settings pull_curve:?")
         pull_empty = lx.eval("yt_bridge.settings pull_empty:?")
         pull_light = lx.eval("yt_bridge.settings pull_light:?")
         pull_camera = lx.eval("yt_bridge.settings pull_camera:?")
+        pull_armature = lx.eval("yt_bridge.settings pull_armature:?")
         clip.import_types = []
         if pull_mesh:
-            clip.import_types.append(lx.symbol.sITYPE_MESH)
+            clip.import_types.append('MESH')
+        if pull_curve:
+            clip.import_types.append('CURVE')
         if pull_empty:
-            clip.import_types.append(lx.symbol.sITYPE_LOCATOR)
+            clip.import_types.append('EMPTY')
         if pull_light:
-            clip.import_types.append(lx.symbol.sITYPE_LIGHT)
+            clip.import_types.append('LIGHT')
         if pull_camera:
-            clip.import_types.append(lx.symbol.sITYPE_CAMERA)
+            clip.import_types.append('CAMERA')
+        if pull_armature:
+            clip.import_types.append('ARMATURE')
 
         clip.replace_material = lx.eval("yt_bridge.settings pull_material:?")
         clip.import_transform = lx.eval("yt_bridge.settings pull_transform:?")

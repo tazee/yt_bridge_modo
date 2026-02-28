@@ -18,6 +18,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 '''
 
+from pydoc import cli
+
 import lx
 import modo
 
@@ -28,9 +30,21 @@ import yt_item_locator
 
 # Copy Modo item into clipboard
 def copy(clip, item):
+    clip.item = item
     order = clip.getRotOrder()
 
-    modo_item = modo.Mesh(item)
+    if clip.itemTypeTest(item, lx.symbol.sITYPE_MESH):
+        modo_item = modo.Mesh(item)
+    elif clip.itemTypeTest(item, lx.symbol.sITYPE_CAMERA):
+        modo_item = modo.Camera(item)
+    elif clip.itemTypeTest(item, lx.symbol.sITYPE_LIGHT):
+        modo_item = modo.Light(item)
+    elif clip.itemTypeTest(item, lx.symbol.sITYPE_LOCATOR):
+        modo_item = modo.Locator(item)
+    else:
+        print(f"Unsupported item type: {clip.itemType(item)}")
+        return None
+
     pos = modo_item.position.get()
     scl = modo_item.scale.get()
     rot = modo_item.rotation.get()
@@ -52,16 +66,24 @@ def copy(clip, item):
 
     if clip.itemTypeTest(item, lx.symbol.sITYPE_MESH):
         obj_data['type'] = 'MESH'
-        obj_data['mesh'] = yt_item_mesh.copy(clip)
+        data = yt_item_mesh.copy(clip)
+        if data:
+            obj_data['mesh'] = data
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_CAMERA):
         obj_data['type'] = 'CAMERA'
-        obj_data['camera'] = yt_item_camera.copy(clip)
+        data = yt_item_camera.copy(clip)
+        if data:
+            obj_data['camera'] = data
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_LIGHT):
         obj_data['type'] = 'LIGHT'
-        obj_data['light'] = yt_item_light.copy(clip)
+        data = yt_item_light.copy(clip)
+        if data:
+            obj_data['light'] = data
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_LOCATOR):
         obj_data['type'] = 'EMPTY'
-        obj_data['empty'] = yt_item_locator.copy(clip)
+        data = yt_item_locator.copy(clip)
+        if data:
+            obj_data['empty'] = data
 
     return obj_data
 

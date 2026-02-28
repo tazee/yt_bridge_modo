@@ -28,13 +28,15 @@ def copy(clip):
     use_mask_all = True
     for id in clip.polygon_ids:
         p = clip.Polygon(id)
-        if clip.MaterialTag(p) is None:
+        tag = clip.MaterialTag(p)
+        if tag is None or tag == 'Default':
             use_mask_all = False
             break
     # Query Existing Materials
     clip.materials = []
     for material in clip.scene.items("advancedMaterial"):
         mask = material.parent
+        print(f"material {material.name} mask {mask}")
         if not mask or mask.type != 'mask':
             if use_mask_all:
                 continue
@@ -48,13 +50,79 @@ def copy(clip):
             'base_color': diffCol
         }
         # extract texture data for the material
-        textures = clip.copy_textures(material)
+        textures = copy_textures(clip, material)
         if textures is not None:
             mat_data['textures'] = textures
         clip.materials.append(mat_data)
     if len(clip.materials) == 0:
         return None
     return clip.materials
+
+# get Blender's type name from effect channel of 'imageMap' item
+def get_effect_name(clip, layer):
+    channel = layer.channel("effect")
+    if channel is None:
+        return None
+    effect = channel.get()
+    if effect == 'diffColor':
+        return 'base_color'
+    return None
+
+def get_imageMap_items(clip):
+    return [item for item in clip.scene.items() if item.type == 'imageMap']
+
+# extract textures from the material
+def copy_textures(clip, material):
+    # mask item must be the parent of material
+    mask = material.parent
+    textures = []
+    # iterate all child items under mask item
+    if not mask:
+        layers = clip.get_imageMap_items()
+    else:
+        layers = mask.children()
+    if not layers:
+        return None
+    for layer in layers:
+        # imageMap may have texture image and uv map
+        if layer.type == 'imageMap':
+            # convert Modo's effect name to Blender's one
+            effect = clip.get_effect_name(layer)
+            if effect is None:
+                continue
+            texture = {
+                'type': effect
+            }
+            # find texture locator and videoStill item linking to the image map
+            for it in layer.itemGraph (lx.symbol.sGRAPH_SHADELOC).forward ():
+                # Texture Locator
+                if it.type == 'txtrLocator':
+                    # check if the projection type is 'uv'
+                    channel = it.channel("projType")
+                    if channel is None:
+                        continue
+                    projType = channel.get()
+                    if projType != 'uv':
+                        continue
+                    # get UV map name
+                    channel = it.channel("uvMap")
+                    if channel is None:
+                        continue
+                    uvmap = channel.get()
+                    texture['uv_map'] = uvmap
+                # Video Still (image file)
+                elif it.type == 'videoStill':
+                    channel = it.channel("filename")
+                    if channel is None:
+                        continue
+                    filename = channel.get()
+                    texture['image'] = filename
+
+            if texture.get['uv_map'] is not None and texture.get['image'] is not None:
+                textures.append(texture)
+    if len(textures) == 0:
+        return None
+    return textures
 
 # Paste object data of clipboard to Modo object
 def paste(clip, materials):

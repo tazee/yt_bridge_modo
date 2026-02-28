@@ -56,13 +56,13 @@ class Clipboard:
         self.deselect_before_paste = True
         self.new_obj = True
         self.dup_obj = False
-        self.source_obj = None
+        self.source_item = None
         self.replace_material = False
         self.import_transform = True
         self.deselect_after_copy = False
         self.filename = None
         self.context = None
-        self.import_types = []
+        self.import_types = ['MESH', 'CURVE', 'EMPTY', 'ARMATURE', 'LIGHT', 'CAMERA']
         self.error = None
         self.selected_only = False
         self.scene = modo.Scene()
@@ -121,13 +121,11 @@ class Clipboard:
             yt_item.paste_parents(self)
 
     # Read scene from clipboard file
-    def read(self, context, format='BINARY', filename=None):
-        self.context = context
+    def read(self, format='BINARY', filename=None):
         return yt_file.read(self, format=format, filename=filename)
 
     # Write scene to clipboard file
-    def write(self, context, format='BINARY', filename=None):
-        self.context = context
+    def write(self, format='BINARY', filename=None):
         return yt_file.write(self, format=format, filename=filename)
     
     def getRotOrder(self):
@@ -424,3 +422,18 @@ class Clipboard:
             if item.name == name and item.type == type:
                 return item
         return None
+
+    # check if the polygon has bridge edge to connect between outer and an inner loop
+    def is_keyhole(self, p):
+        count = p.VertexCount()
+        if count < 8:
+            return False
+        edge_map = {}
+        for i in range(count):
+            id0 = p.VertexByIndex(i)
+            id1 = p.VertexByIndex((i + 1) % count)
+            if i > 2:
+                if (id1, id0) in edge_map:
+                    return True
+            edge_map[(id0, id1)] = True
+        return False

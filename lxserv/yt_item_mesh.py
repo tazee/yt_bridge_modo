@@ -19,6 +19,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 '''
 
 import lx
+import lxifc
 
 import yt_materials
 import yt_vertices
@@ -34,7 +35,7 @@ import yt_selection_sets
 import yt_xfrm
 
 # Copy Modo item into clipboard
-def copy(clip, item):
+def copy(clip):
     layer_svc = lx.service.Layer()
     layer_scan = lx.object.LayerScan(layer_svc.ScanAllocate(lx.symbol.f_LAYERSCAN_ALL | lx.symbol.f_LAYERSCAN_MARKALL))
     if layer_scan.test() == False:
@@ -62,10 +63,18 @@ def copy(clip, item):
     mesh_svc = lx.service.Mesh()
     clip.mark_select = mesh_svc.ModeCompose (lx.symbol.sMARK_SELECT, None)
 
+    # store all selected mesh elements
+    selected = setup_mesh_elements(clip)
+    if not selected:
+        clip.selType = lx.symbol.iSEL_POLYGON
+
+    # store all vertex maps
+    setup_vmap_ids(clip)
+
     data = {}
 
     # Query Existing Materials
-    materials = yt_material.copy(clip)
+    materials = yt_materials.copy(clip)
     if materials:
         data['materials'] = materials
 
@@ -146,6 +155,7 @@ def paste(clip, obj_data):
         return
 
     layer_index = lookup_layer_index(clip.item, scan1)
+    print(f"paste: layer_index {layer_index} item {clip.item.Name()}")
 
     clip.mesh = lx.object.Mesh (scan1.MeshEdit (layer_index))
     clip.edge_accessor = lx.object.Edge (clip.mesh.EdgeAccessor ())
@@ -153,19 +163,16 @@ def paste(clip, obj_data):
     clip.polygon_accessor = lx.object.Polygon (clip.mesh.PolygonAccessor ())
     clip.map_accessor = lx.object.MeshMap (clip.mesh.MeshMapAccessor ())
 
-    # set object name if the current mesh is empty
-    if clip.new_mesh == False:
-        if clip.mesh.PointCount() == 0:
-            name = obj_data['name']
-            if name:
-                clip.item.SetName(name)
+    # clear existing geometry
+    if clip.new_obj == False:
+        clip.mesh.Clear()
 
     # set object transform
     if clip.import_transform:
-        clip.set_object_transform(obj_data)
+        yt_xfrm.set_object_transform(clip, obj_data)
 
     # store all vertex maps
-    clip.setup_vmap_ids()
+    setup_vmap_ids(clip)
 
     # paste positions to geometry and apply unit scale
     if positions:
@@ -189,7 +196,7 @@ def paste(clip, obj_data):
 
     # paste vertex shapekeys data to geometry
     if shapekeys:
-        yt_vertex_shapekeys.paste(clip, shapekeys)
+        yt_vertex_shapes.paste(clip, shapekeys)
 
     # paste vertex shapekeys data to geometry
     if colors:
@@ -244,9 +251,10 @@ def setup_item(clip, obj_data):
     # コピー元のオブジェクトを検索する
     clip.source_item = clip.lookup_item(name, lx.symbol.sITYPE_MESH)
 
+    print(f"setup_item: {name} new_obj {clip.new_obj} dup_obj {clip.dup_obj} source_item {clip.source_item} linked_index {linked_index}")
     if clip.new_obj == True or clip.source_item is None:
-        mesh = clip.scene.addMesh(obj_data['name'])
-        clip.scene.select(mesh)
+        clip.item = clip.scene.addMesh(obj_data['name'])
+        clip.scene.select(clip.item)
     else:
         clip.item = clip.source_item
         if clip.dup_obj:
@@ -257,7 +265,7 @@ def setup_item(clip, obj_data):
 
     # トランスフォームデータを新しいオブジェクトにコピーする
     if clip.import_transform:
-        yt_xfrm.set_object_transform(clip, clip.item, obj_data)
+        yt_xfrm.set_object_transform(clip, obj_data)
 
     return linked_index
 
@@ -268,3 +276,82 @@ def lookup_layer_index(item, layer_scan):
         if lx.object.Item (layer_scan.MeshItem (layer_index)) == item:
             return layer_index
     return 0
+
+def setup_mesh_elements(clip):
+    # store selected vertices
+    clip.vertex_indices = {}
+    clip.vertex_ids = []
+    index = 0
+    for i in range(clip.mesh.PointCount()):
+        v = clip.PointByIndex(i)
+        if clip.selected(v):
+            clip.vertex_indices[i] = index
+            clip.vertex_ids.append(v.ID())
+            index += 1
+
+    # store selected edges
+    clip.edge_ids = []
+    for i in range(clip.mesh.EdgeCount()):
+        e = clip.EdgeByIndex(i)
+        id0, id1 = e.Endpoints()
+        if clip.selected_point(id0) and clip.selected_point(id1):
+            clip.edge_ids.append(e.ID())
+
+    # store selected polygons
+    clip.polygon_ids = []
+    for i in range(clip.mesh.PolygonCount()):
+        p = clip.PolygonByIndex(i)
+        ptype = p.Type()
+        if ptype != lx.symbol.iPTYP_FACE and \
+            ptype != lx.symbol.iPTYP_SUBD and \
+            ptype != lx.symbol.iPTYP_PSUB:
+            continue
+        if clip.selected(p):
+            clip.polygon_ids.append(p.ID())
+
+    if clip.selType == lx.symbol.iSEL_VERTEX:
+        return True if len(clip.vertex_ids) > 0 else False
+    elif clip.selType == lx.symbol.iSEL_EDGE:
+        return True if len(clip.edge_ids) > 0 else False
+    else:
+        return True if len(clip.polygon_ids) > 0 else False
+
+def setup_vmap_ids(clip):
+    # store all vertex maps
+    class QueryMapsVisitor(lxifc.Visitor):
+        def __init__(clip, meshmap, vmap_ids):
+            clip.meshmap = meshmap
+            clip.msv = lx.service.Mesh()
+            clip.vmap_ids = vmap_ids
+
+        def vis_Evaluate(clip):
+            try:
+                id = clip.meshmap.ID()
+                clip.vmap_ids.append(id)
+            except Exception:
+                return
+
+    clip.vmap_ids = []
+    clip.vmap_uv_ids = []
+    clip.vmap_morph_ids = []
+    clip.vmap_weight_ids = []
+    clip.vmap_color_ids = []
+    visitor = QueryMapsVisitor(clip.map_accessor, clip.vmap_ids)
+    clip.map_accessor.Enumerate(lx.symbol.iMARK_ANY, visitor, 0)
+
+    for vmap_id in clip.vmap_ids:
+        vmap = clip.VMap(vmap_id)
+        if vmap.Type() == lx.symbol.i_VMAP_TEXTUREUV:
+            clip.vmap_uv_ids.append(vmap_id)
+        elif vmap.Type() == lx.symbol.i_VMAP_MORPH:
+            clip.vmap_morph_ids.append(vmap_id)
+        elif vmap.Type() == lx.symbol.i_VMAP_SPOT:
+            clip.vmap_morph_ids.append(vmap_id)
+        elif vmap.Type() == lx.symbol.i_VMAP_WEIGHT:
+            clip.vmap_weight_ids.append(vmap_id)
+        elif vmap.Type() == lx.symbol.i_VMAP_RGB:
+            clip.vmap_color_ids.append(vmap_id)
+        elif vmap.Type() == lx.symbol.i_VMAP_RGBA:
+            clip.vmap_color_ids.append(vmap_id)
+        else:
+            continue

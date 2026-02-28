@@ -22,7 +22,7 @@ import lx
 import modo
 
 # Copy Modo item into clipboard
-def copy(clip, item):
+def copy(clip):
     return []
 
 # Paste object data of clipboard to Modo object
