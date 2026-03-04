@@ -19,6 +19,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 '''
 
 import modo
+import math
 
 
 # ---------- (the other utility functions are the same as in the v1.5 code) ----------
@@ -138,7 +139,6 @@ def set_object_transform(clip, obj_data):
     coord = clip.data.get('metadata', {}).get('coordinate_system', '').lower()
     obj_transform = obj_data.get('object_transform', {})
     modo_item = modo.LocatorSuperType(clip.item)
-    clip.items.append(modo_item)
     if 'y_up_rh' in coord:
         modo_item.position.set(obj_transform.get('translation', [0.0, 0.0, 0.0]))
         modo_item.scale.set(obj_transform.get('scale', [1.0, 1.0, 1.0]))
@@ -170,6 +170,7 @@ def set_object_transform(clip, obj_data):
         mat_scl[0][0] = scl[0]
         mat_scl[1][1] = scl[1]
         mat_scl[2][2] = scl[2]
+
         # Restore matrix_local from Blender
         matrix = mat_loc * mat_rot * mat_scl
         #print(f"** matrix_local {matrix}")
@@ -178,9 +179,30 @@ def set_object_transform(clip, obj_data):
             matrix = modo.Matrix4(B2M) * matrix * modo.Matrix4(M2B)
         elif 'y_up_lh' in coord:
             matrix = modo.Matrix4(L2M) * matrix * modo.Matrix4(M2L)
+
         pos = matrix.position
         scl = [modo.Vector3(matrix[i]).length() for i in range(3)]
-        #print(f"** postion {pos} scl {scl} euler {matrix.asEuler()}")
+        rot_mat = matrix.asRotateMatrix()
+    
+        R_fix = get_view_basis_matrix(clip, obj_data)
+        if R_fix is not None:
+            rot_mat = modo.Matrix4(R_fix) * rot_mat
+    
         modo_item.position.set(pos)
         modo_item.scale.set(scl)
-        modo_item.rotation.set(matrix.asEuler())
+        modo_item.rotation.set(rot_mat.asEuler())
+
+def get_view_basis_matrix(clip, obj_data):
+    if 'view_basis_matrix' not in obj_data:
+        return None
+
+    basis_src = modo.Matrix3(obj_data.get('view_basis_matrix', []))
+                                
+    # Basis of Modo Camera
+    basis_dst = modo.Matrix3((
+        (1.0, 0.0,  0.0),
+        (0.0, 0.0, 1.0),
+        (0.0, -1.0, 0.0),
+    ))
+
+    return basis_src * basis_dst.inverted()

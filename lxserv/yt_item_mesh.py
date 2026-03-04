@@ -35,7 +35,7 @@ import yt_selection_sets
 import yt_xfrm
 
 # Copy Modo item into clipboard
-def copy(clip):
+def copy(clip, obj_data):
     layer_svc = lx.service.Layer()
     layer_scan = lx.object.LayerScan(layer_svc.ScanAllocate(lx.symbol.f_LAYERSCAN_ALL | lx.symbol.f_LAYERSCAN_MARKALL))
     if layer_scan.test() == False:
@@ -128,7 +128,8 @@ def copy(clip):
     if selection_sets:
         data['selection_sets'] = selection_sets
 
-    return data
+    obj_data['type'] = 'MESH'
+    obj_data['mesh'] = data
 
 # Paste object data of clipboard to Modo object
 def paste(clip, obj_data):
@@ -261,6 +262,7 @@ def setup_item(clip, obj_data):
             clip.scene.duplicateItem(clip.item)
 
     # オブジェクトリストに追加
+    print(f"Add item {clip.item.Name()} to items list {len(clip.items)}")
     clip.items.append(clip.item)
 
     # トランスフォームデータを新しいオブジェクトにコピーする

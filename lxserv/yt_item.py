@@ -65,30 +65,19 @@ def copy(clip, item):
     clip.item = item
 
     if clip.itemTypeTest(item, lx.symbol.sITYPE_MESH):
-        obj_data['type'] = 'MESH'
-        data = yt_item_mesh.copy(clip)
-        if data:
-            obj_data['mesh'] = data
+        yt_item_mesh.copy(clip, obj_data)
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_CAMERA):
-        obj_data['type'] = 'CAMERA'
-        data = yt_item_camera.copy(clip)
-        if data:
-            obj_data['camera'] = data
+        yt_item_camera.copy(clip, obj_data)
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_LIGHT):
-        obj_data['type'] = 'LIGHT'
-        data = yt_item_light.copy(clip)
-        if data:
-            obj_data['light'] = data
+        yt_item_light.copy(clip, obj_data)
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_LOCATOR):
-        obj_data['type'] = 'EMPTY'
-        data = yt_item_locator.copy(clip)
-        if data:
-            obj_data['empty'] = data
+        yt_item_locator.copy(clip, obj_data)
 
     return obj_data
 
 # Paste object data of clipboard to Modo object
 def paste(clip, obj_data):
+    print(f"paste: to items list {len(clip.items)}")
     type = obj_data.get('type', '')
     if type not in clip.import_types:
         print(f"Skip importing {obj_data.get('type', '')} because it's not in import types {clip.import_types}")
@@ -106,7 +95,7 @@ def paste(clip, obj_data):
 def copy_parents(clip):
     for i, item in enumerate(clip.items):
         modo_item = modo.Item(item)
-        if modo_item.parent == None:
+        if modo_item.parent is None:
             continue
         for j, ref in enumerate(clip.items):
             modo_ref = modo.Item(ref)
@@ -116,7 +105,15 @@ def copy_parents(clip):
 
 # Set parent object
 def paste_parents(clip):
+    print(f"paste_parents: {len(clip.items)} items {len(clip.data.get('objects', []))} data")
     for i, obj_data in enumerate(clip.data.get('objects', [])):
         parent_index = obj_data.get('parent', None)
-        if parent_index != None:
-            clip.items[i].setParent(newParent=clip.items[parent_index])
+        if parent_index is not None and parent_index != i:
+            parent_data = clip.data['objects'][parent_index]
+            parent_name = parent_data.get('name', '')
+            for item in clip.items:
+                modo_item = modo.Item(item)
+                if modo_item.name == parent_name:
+                    print(f"Set parent of {clip.items[i].UniqueName()} to {modo_item.name}")
+                    clip.items[i].setParent(newParent=item)
+                    break

@@ -22,8 +22,10 @@ import lx
 import modo
 
 # Copy Modo item into clipboard
-def copy(clip):
-    return None
+def copy(clip, obj_data):
+    data = {}
+    obj_data['type'] = 'EMPTY'
+    obj_data['empty'] = data
 
 # Paste object data of clipboard to Modo object
 def paste(clip, obj_data):
