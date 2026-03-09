@@ -21,12 +21,45 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 import lx
 import modo
 
+import modo.constants as c
+
+import yt_xfrm
+
 # Copy Modo item into clipboard
 def copy(clip, obj_data):
-    data = {}
     obj_data['type'] = 'EMPTY'
-    obj_data['empty'] = data
 
 # Paste object data of clipboard to Modo object
 def paste(clip, obj_data):
-    pass
+    # setup the item to be pasted
+    setup_item(clip, obj_data)
+
+# setup the item to be pasted
+def setup_item(clip, obj_data):
+    if clip.import_transform:
+        yt_xfrm.set_matrix_world(clip, obj_data)
+
+    linked_index = obj_data.get('linked_index', -1)
+    name = obj_data.get('name', 'Empty')
+
+    # コピー元のオブジェクトを検索する
+    clip.source_item = clip.lookup_item(name, lx.symbol.sITYPE_LOCATOR)
+
+    print(f"setup_item: {name} new_obj {clip.new_obj} dup_obj {clip.dup_obj} source_item {clip.source_item} linked_index {linked_index}")
+    if clip.new_obj == True or clip.source_item is None:
+        clip.item = clip.scene.addItem(name, c.LOCATOR_TYPE)
+        clip.scene.select(clip.item)
+    else:
+        clip.item = clip.source_item
+        if clip.dup_obj:
+            clip.scene.duplicateItem(clip.item)
+
+    # オブジェクトリストに追加
+    print(f"Add item {clip.item.Name()} to items list {len(clip.items)}")
+    clip.items.append(clip.item)
+
+    # トランスフォームデータを新しいオブジェクトにコピーする
+    if clip.import_transform:
+        yt_xfrm.set_object_transform(clip, obj_data)
+
+    return linked_index

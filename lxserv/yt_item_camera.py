@@ -44,9 +44,9 @@ def copy(clip, obj_data):
 
     obj_data['type'] = 'CAMERA'
     obj_data['view_basis_matrix'] = [
-      [ 1.0, 0.0,  0.0],   # right
-      [ 0.0, 0.0, 1.0],    # forward (-Z)
-      [ 0.0, -1.0,  0.0],   # up
+      [ 1.0, 0.0,  0.0],
+      [ 0.0, 0.0, 1.0],
+      [ 0.0, -1.0,  0.0],
     ]
     obj_data['camera'] = data
 

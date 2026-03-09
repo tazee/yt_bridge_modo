@@ -49,7 +49,7 @@ def paste(clip, freestyle_edges):
         vmap = clip.addMap(lx.symbol.i_VMAP_EPCK, name)
     for data in freestyle_edges:
         vertices = data.get('vertices')
-        use_freestyle_mark = data.get('use_freestyle_mark', 0)
+        use_freestyle_mark = data.get('use_freestyle_mark', True)
         if use_freestyle_mark:
             e = clip.select_edge(vertices)
             if e is None:

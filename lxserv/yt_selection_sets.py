@@ -41,6 +41,8 @@ def copy(clip):
             selection_sets.append(sset)
         # Edge selection set
         elif vmap.Type() == lx.symbol.i_VMAP_EPCK:
+            if vmap.Name() == '_Freestyle':
+                continue
             sset = {
                 'name': vmap.Name(),
                 'type': 'EDGE',
@@ -99,6 +101,8 @@ def paste(clip, selection_sets):
                 v = clip.Point(clip.vertex_ids[index])
                 clip.setVertexPick(vmap, v)
         elif type == 'EDGE':
+            if name == '_Freestyle':
+                continue
             vmap = clip.lookupMap(lx.symbol.i_VMAP_EPCK, name)
             if not vmap:
                 vmap = clip.addMap(lx.symbol.i_VMAP_EPCK, name)

@@ -24,6 +24,7 @@ import lx
 import modo
 
 import yt_item_mesh
+import yt_item_curve
 import yt_item_camera
 import yt_item_light
 import yt_item_locator
@@ -66,6 +67,7 @@ def copy(clip, item):
 
     if clip.itemTypeTest(item, lx.symbol.sITYPE_MESH):
         yt_item_mesh.copy(clip, obj_data)
+        yt_item_curve.copy(clip, obj_data)
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_CAMERA):
         yt_item_camera.copy(clip, obj_data)
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_LIGHT):
@@ -84,6 +86,8 @@ def paste(clip, obj_data):
         return None
     if type == 'MESH':
         yt_item_mesh.paste(clip, obj_data)
+    elif type == 'CURVE':
+        yt_item_curve.paste(clip, obj_data)
     elif type == 'CAMERA':
         yt_item_camera.paste(clip, obj_data)
     elif type == 'LIGHT':

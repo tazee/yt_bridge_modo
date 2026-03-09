@@ -20,13 +20,137 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import lx
 import modo
+import math
+
+import modo.constants as c
+
+import yt_xfrm
 
 # Copy Modo item into clipboard
 def copy(clip, obj_data):
+    chanRead = clip.scene.chanRead
+    modo_item = modo.Light(clip.item)
+
     data = {}
+
+    scene_svc = lx.service.Scene()
+    type_id = scene_svc.ItemTypeLookup(modo_item.type)
+    type_name = scene_svc.ItemTypeName(type_id)
+    if type_name == lx.symbol.sITYPE_SPOTLIGHT:
+        data['type'] = 'SPOT'
+        cone = chanRead.Value(modo_item, modo_item.ChannelLookup(lx.symbol.sICHAN_SPOTLIGHT_CONE))
+        data['spot_size'] = cone
+        radius = chanRead.Value(modo_item, modo_item.ChannelLookup(lx.symbol.sICHAN_SPOTLIGHT_RADIUS))
+        data['shadow_soft_size'] = radius
+    elif type_name == lx.symbol.sITYPE_POINTLIGHT:
+        data['type'] = 'POINT'
+        radius = chanRead.Value(modo_item, modo_item.ChannelLookup(lx.symbol.sICHAN_POINTLIGHT_RADIUS))
+        data['shadow_soft_size'] = radius
+    elif type_name == lx.symbol.sITYPE_SUNLIGHT:
+        data['type'] = 'SUN'
+        spread = chanRead.Value(modo_item, modo_item.ChannelLookup(lx.symbol.sICHAN_SUNLIGHT_SPREAD))
+        data['angle'] = spread
+        radius = chanRead.Value(modo_item, modo_item.ChannelLookup(lx.symbol.sICHAN_SUNLIGHT_RADIUS))
+        data['shadow_soft_size'] = radius
+    elif type_name == lx.symbol.sITYPE_AREALIGHT:
+        data['type'] = 'AREA'
+        shape = chanRead.Value(modo_item, modo_item.ChannelLookup('shape'))
+        data['shape'] = 'ELLIPSE' if shape == 1 else 'RECTANGLE'
+    else:
+        data['type'] = 'SUN'
+
+    material = modo_item.material
+    if material is not None:
+        color = material.lightCol
+        data['color'] = color.get()
+
     obj_data['type'] = 'LIGHT'
+    obj_data['view_basis_matrix'] = [
+      [ 1.0, 0.0,  0.0],
+      [ 0.0, 0.0, 1.0],
+      [ 0.0, -1.0,  0.0],
+    ]
     obj_data['light'] = data
 
 # Paste object data of clipboard to Modo object
 def paste(clip, obj_data):
-    pass
+    # setup the item to be pasted
+    setup_item(clip, obj_data)
+
+    print(f"** paste item {clip.item.Name()} {clip.item.Type()} **")
+    chanWrite = clip.scene.chanWrite
+    modo_item = modo.Item(clip.item)
+
+    type = obj_data.get('type', 'SUN')
+
+    # Light Color
+    if 'color' in obj_data:
+        r, g, b = obj_data.get('color')
+        chanWrite.Double(modo_item, modo_item.ChannelLookup(lx.symbol.sICHAN_LIGHTMATERIAL_LIGHTCOL+".R"), r)
+        chanWrite.Double(modo_item, modo_item.ChannelLookup(lx.symbol.sICHAN_LIGHTMATERIAL_LIGHTCOL+".G"), g)
+        chanWrite.Double(modo_item, modo_item.ChannelLookup(lx.symbol.sICHAN_LIGHTMATERIAL_LIGHTCOL+".B"), b)
+    # Spot Size
+    if 'spot_size' in obj_data:
+        value = obj_data.get('spot_size')
+        if type == 'SPOT':
+            chanWrite.Double(modo_item, modo_item.ChannelLookup(lx.symbol.sICHAN_SPOTLIGHT_CONE), value)
+    # Spot Size
+    if 'shadow_soft_size' in obj_data:
+        value = obj_data.get('shadow_soft_size')
+        if type == 'SPOT':
+            chanWrite.Double(modo_item, modo_item.ChannelLookup(lx.symbol.sICHAN_SPOTLIGHT_RADIUS), value)
+        if type == 'POINT':
+            chanWrite.Double(modo_item, modo_item.ChannelLookup(lx.symbol.sICHAN_POINTLIGHT_RADIUS), value)
+        if type == 'SUN':
+            chanWrite.Double(modo_item, modo_item.ChannelLookup(lx.symbol.sICHAN_SUNLIGHT_RADIUS), value)
+    # Angle
+    if 'angle' in obj_data:
+        value = obj_data.get('angle')
+        if type == 'SUN':
+            chanWrite.Double(modo_item, modo_item.ChannelLookup(lx.symbol.sICHAN_SUNLIGHT_SPREAD), value)
+    # Shape
+    if 'shape' in obj_data:
+        value = obj_data.get('shape')
+        if type == 'AREA':
+            shape = 1 if value == 'ELLIPSE' else 0
+            chanWrite.Integer(modo_item, modo_item.ChannelLookup(lx.symbol.LXsICHAN_AREALIGHT_SHAPE), shape)
+
+
+# setup the item to be pasted
+def setup_item(clip, obj_data):
+    if clip.import_transform:
+        yt_xfrm.set_matrix_world(clip, obj_data)
+
+    linked_index = obj_data.get('linked_index', -1)
+    name = obj_data.get('name', 'Light')
+    type = obj_data.get('type', 'SUN')
+    if type == 'POINT':
+        itype = c.POINTLIGHT_TYPE
+    elif type == 'SPOT':
+        itype = c.SPOTLIGHT_TYPE
+    elif type == 'AREA':
+        itype = c.AREALIGHT_TYPE
+    else:
+        itype = c.SUNLIGHT_TYPE
+
+    # コピー元のオブジェクトを検索する
+    clip.source_item = clip.lookup_item(name, lx.symbol.sITYPE_LIGHT)
+
+    print(f"setup_item: {name} new_obj {clip.new_obj} dup_obj {clip.dup_obj} source_item {clip.source_item} linked_index {linked_index}")
+    if clip.new_obj == True or clip.source_item is None:
+        clip.item = clip.scene.addItem(name, itype)
+        clip.scene.select(clip.item)
+    else:
+        clip.item = clip.source_item
+        if clip.dup_obj:
+            clip.scene.duplicateItem(clip.item)
+
+    # オブジェクトリストに追加
+    print(f"Add item {clip.item.Name()} to items list {len(clip.items)}")
+    clip.items.append(clip.item)
+
+    # トランスフォームデータを新しいオブジェクトにコピーする
+    if clip.import_transform:
+        yt_xfrm.set_object_transform(clip, obj_data)
+
+    return linked_index

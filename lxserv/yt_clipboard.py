@@ -185,7 +185,10 @@ class Clipboard:
         id1 = self.vertex_ids[i1]
         if id0 is None or id1 is None:
             return None
-        self.edge_accessor.SelectEndpoints(id0, id1)
+        try:
+            self.edge_accessor.SelectEndpoints(id0, id1)
+        except Exception:
+            return None
         return self.edge_accessor
 
     def index(self, v):
@@ -219,12 +222,12 @@ class Clipboard:
         self.vertex_ids.append(id)
         return self.Point(id)
     
-    def newPolygon(self, vertices):
+    def newPolygon(self, vertices, itype=lx.symbol.iPTYP_FACE):
         points_storage = lx.object.storage()
         points_storage.setType('p')
         points_storage.setSize(len(vertices))
         points_storage.set(vertices)
-        id = self.polygon_accessor.New(lx.symbol.iPTYP_FACE, points_storage, len(vertices), 0)
+        id = self.polygon_accessor.New(itype, points_storage, len(vertices), 0)
         self.polygon_ids.append(id)
         return self.Polygon(id)
 
