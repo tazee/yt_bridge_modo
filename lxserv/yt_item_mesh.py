@@ -18,6 +18,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 '''
 
+from pydoc import cli
+
 import lx
 import lxifc
 
@@ -33,6 +35,7 @@ import yt_face_freestyle
 import yt_colors
 import yt_selection_sets
 import yt_xfrm
+import yt_normals
 
 # Copy Modo item into clipboard
 def copy(clip, obj_data):
@@ -67,6 +70,9 @@ def copy(clip, obj_data):
     selected = setup_mesh_elements(clip)
     if not selected:
         clip.selType = lx.symbol.iSEL_POLYGON
+
+    if len(clip.polygon_ids) == 0:
+        return None
 
     # store all vertex maps
     setup_vmap_ids(clip)
@@ -128,6 +134,11 @@ def copy(clip, obj_data):
     if selection_sets:
         data['selection_sets'] = selection_sets
 
+    # export vertex normals
+    normals = yt_normals.copy(clip)
+    if normals:
+        data['normals'] = normals
+
     obj_data['type'] = 'MESH'
     obj_data['mesh'] = data
 
@@ -135,6 +146,10 @@ def copy(clip, obj_data):
 def paste(clip, obj_data):
     # setup the item to be pasted
     setup_item(clip, obj_data)
+
+    clip.coord = clip.data.get('metadata', {}).get('coordinate_system', '').lower()
+    clip.unit_scale = float(clip.data.get('metadata', {}).get('unit_scale', 1.0))
+    clip.base_dir = clip.data.get('metadata', {}).get('custom', {}).get('base_dir', None)
 
     # Add a new mesh object to the scene and grab the geometry object
     mesh_data = obj_data.get('mesh', {})
@@ -149,6 +164,7 @@ def paste(clip, obj_data):
     colors = mesh_data.get('colors', [])
     selection_sets = mesh_data.get('selection_sets', [])
     freestyle_faces = mesh_data.get('freestyle_faces', [])
+    normals = mesh_data.get('normals', [])
 
     layer_svc = lx.service.Layer()
     scan1 = layer_svc.ScanAllocate(lx.symbol.f_LAYERSCAN_EDIT | lx.symbol.f_LAYERSCAN_ALL)
@@ -206,6 +222,10 @@ def paste(clip, obj_data):
     # paste freestyle data to geometry as polygon part
     if freestyle_faces:
         yt_face_freestyle.paste(clip, freestyle_faces)
+
+    # paste vertex normals data to geometry
+    if normals:
+        yt_normals.paste(clip, normals)
 
     #scan1.Update()
 
@@ -338,6 +358,7 @@ def setup_vmap_ids(clip):
     clip.vmap_morph_ids = []
     clip.vmap_weight_ids = []
     clip.vmap_color_ids = []
+    clip.vmap_normal_ids = []
     visitor = QueryMapsVisitor(clip.map_accessor, clip.vmap_ids)
     clip.map_accessor.Enumerate(lx.symbol.iMARK_ANY, visitor, 0)
 
@@ -355,5 +376,7 @@ def setup_vmap_ids(clip):
             clip.vmap_color_ids.append(vmap_id)
         elif vmap.Type() == lx.symbol.i_VMAP_RGBA:
             clip.vmap_color_ids.append(vmap_id)
+        elif vmap.Type() == lx.symbol.i_VMAP_NORMAL:
+            clip.vmap_normal_ids.append(vmap_id)
         else:
             continue

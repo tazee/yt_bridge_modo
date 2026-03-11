@@ -19,6 +19,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 '''
 
 import lx
+import modo
 
 import yt_xfrm
 
@@ -56,64 +57,80 @@ def copy(clip, obj_data):
     if not selected:
         clip.selType = lx.symbol.iSEL_POLYGON
 
-    data = {}
-
     if len(clip.polygon_ids) == 0:
         return None
+
+    data = {}
 
     splines = []
     for id in clip.polygon_ids:
         p = clip.Polygon(id)
         ptype = p.Type()
         spline = {}
-        if ptype == lx.symbol.LXiPTYP_BEZIER:
+        closed = is_closed_curve(clip, p)
+        spline['use_cyclic_u'] = closed
+        if ptype == lx.symbol.iPTYP_BEZIER:
             spline['type'] = 'BEZIER'
             spline['bezier_points'] = []
-            closed = p.Closed()
             coords = []
             for i in range(p.VertexCount()):
                 v = clip.Point(p.VertexByIndex(i))
                 co = v.Pos()
-                coords.append(co)
+                coords.append(modo.Vector3(co))
+            n = p.VertexCount()
             for i in range(len(coords)):
+                if (i % 3) != 0:
+                    continue
                 co = coords[i]
-                iP = (i - 1 + p.VertexCount()) % p.VertexCount()
+                iP = (i - 1 + n) % n
                 co_l = coords[iP]
-                iN = (i + 1 + p.VertexCount()) % p.VertexCount()
+                iN = (i + 1 + n) % n
                 co_r = coords[iN]
                 points = {}
                 if closed == False and i == 0:
-                    points['co'] = (co[0], co[1], co[2])
-                    points['handle_right'] = (co_r[0], co_r[1], co_r[2])
-                elif closed == False and i == p.VertexCount() - 1:
-                    points['co'] = (co[0], co[1], co[2])
-                    points['handle_left'] = (co_l[0], co_l[1], co_l[2])
-                else:
-                    points['co'] = (co[0], co[1], co[2])
-                    points['handle_left'] = (co_l[0], co_l[1], co_l[2])
-                    points['handle_right'] = (co_r[0], co_r[1], co_r[2])
+                    co_l = (co - co_r) + co
+                elif closed == False and i == (n - 1):
+                    co_r = (co - co_l) + co
+                points['co'] = (co[0], co[1], co[2])
+                points['handle_left'] = (co_l[0], co_l[1], co_l[2])
+                points['handle_right'] = (co_r[0], co_r[1], co_r[2])
+                points['handle_left_type'] = 'FREE'
+                points['handle_right_type'] = 'FREE'
+                points['tilt'] = 0.0
+                points['radius'] = 1.0
                 spline['bezier_points'].append(points)
             splines.append(spline)
-        elif ptype == lx.symbol.LXiPTYP_CURVE:
+        elif ptype == lx.symbol.iPTYP_CURVE:
             spline['type'] = 'NURBS'
             spline['points'] = []
             coords = []
-            for i in range(p.VertexCount()):
+            count = p.VertexCount() -3 if closed else p.VertexCount()
+            for i in range(count):
                 v = clip.Point(p.VertexByIndex(i))
                 co = v.Pos()
-                coords.append(co)
-            for i in range(1, len(coords)-1):
-                co = (coords[i-1] + coords[i]*4 + coords[i+1]) / 6.0
+                coords.append(modo.Vector3(co))
+            for i in range(0, len(coords)):
+                iP = (i - 1 + count) % count
+                iN = (i + 1 + count) % count
+                if closed == False and i == 0:
+                    co = coords[i]
+                elif closed == False and i == (count - 1):
+                    co = coords[i]
+                else:
+                    co = (coords[iP] + coords[i]*4.0 + coords[iN]) / 6.0
                 points = {}
                 points['co'] = (co[0], co[1], co[2], 1.0)
                 points['tilt'] = 0.0
                 points['radius'] = 1.0
                 spline['points'].append(points)
             splines.append(spline)
+            spline['order_u'] = 4
+            spline['use_endpoint_u'] = False if closed else True
         else:
             spline['type'] = 'NURBS'
             spline['points'] = []
-            for i in range(p.VertexCount()):
+            count = p.VertexCount() -1 if closed else p.VertexCount()
+            for i in range(count):
                 v = clip.Point(p.VertexByIndex(i))
                 co = v.Pos()
                 points = {}
@@ -122,6 +139,9 @@ def copy(clip, obj_data):
                 points['radius'] = 1.0
                 spline['points'].append(points)
             splines.append(spline)
+            spline['order_u'] = 4
+            spline['use_endpoint_u'] = False if closed else True
+
 
     if len(splines) == 0:
         return None
@@ -161,8 +181,9 @@ def paste(clip, obj_data):
     unit_scale = float(clip.data.get('metadata', {}).get('unit_scale', 1.0))
 
     for spline in splines:
+        use_cyclic_u = spline.get('use_cyclic_u', False)
+        use_endpoint_u = spline.get('use_endpoint_u', False)
         if spline['type'] == 'BEZIER':
-            use_cyclic_u = spline['use_cyclic_u']
             points = spline['bezier_points']
             face_verts = []
             for i, point in enumerate(points):
@@ -191,13 +212,11 @@ def paste(clip, obj_data):
                     closed_verts.append(v)
                 closed_verts.append(closed_verts[0])
                 clip.newPolygon(closed_verts, itype=lx.symbol.iPTYP_BEZIER)
-                print(f"** closed bezier {len(face_verts)} vertices {len(points)} points")
             else:
                 opened_verts = []
                 for i in range(1, len(face_verts) - 1):
                     opened_verts.append(face_verts[i])
                 clip.newPolygon(opened_verts, itype=lx.symbol.iPTYP_BEZIER)
-                print(f"** opened bezier {len(face_verts)} vertices")
         else:
             points = spline['points']
             face_verts = []
@@ -207,6 +226,8 @@ def paste(clip, obj_data):
                 v *= unit_scale
                 pnt = clip.newPoint((v.x, v.y, v.z))
                 face_verts.append(pnt.ID())
+            if use_cyclic_u and use_endpoint_u == False:
+                face_verts.append(face_verts[0])
             clip.newPolygon(face_verts, itype=lx.symbol.iPTYP_BSPLINE)
 
 
@@ -280,9 +301,9 @@ def setup_mesh_elements(clip):
     for i in range(clip.mesh.PolygonCount()):
         p = clip.PolygonByIndex(i)
         ptype = p.Type()
-        if ptype != lx.symbol.LXiPTYP_CURVE and \
-            ptype != lx.symbol.LXiPTYP_BEZIER and \
-            ptype != lx.symbol.LXiPTYP_BSPLINE:
+        if ptype != lx.symbol.iPTYP_CURVE and \
+            ptype != lx.symbol.iPTYP_BEZIER and \
+            ptype != lx.symbol.iPTYP_BSPLINE:
             continue
         if clip.selected(p):
             clip.polygon_ids.append(p.ID())
@@ -293,3 +314,35 @@ def setup_mesh_elements(clip):
         return True if len(clip.edge_ids) > 0 else False
     else:
         return True if len(clip.polygon_ids) > 0 else False
+
+def is_closed_curve(clip, p):
+    ptype = p.Type()
+    if ptype == lx.symbol.iPTYP_CURVE:
+        if p.VertexCount() < 6:
+            return False
+        if p.FirstIsControlEndpoint() == False or p.LastIsControlEndpoint() == False:
+            return False
+        n = p.VertexCount()
+        v = clip.Point(p.VertexByIndex(0))
+        id0 = v.ID()
+        v = clip.Point(p.VertexByIndex(1))
+        id1 = v.ID()
+        v = clip.Point(p.VertexByIndex(2))
+        id2 = v.ID()
+        v = clip.Point(p.VertexByIndex(n-3))
+        jd0 = v.ID()
+        v = clip.Point(p.VertexByIndex(n-2))
+        jd1 = v.ID()
+        v = clip.Point(p.VertexByIndex(n-1))
+        jd2 = v.ID()
+        if id0 == jd0 and id1 == jd1 and id2 == jd2:
+            return True
+    else:
+        n = p.VertexCount()
+        v = clip.Point(p.VertexByIndex(0))
+        id0 = v.ID()
+        v = clip.Point(p.VertexByIndex(n-1))
+        id1 = v.ID()
+        if id0 == id1:
+            return True
+    return False

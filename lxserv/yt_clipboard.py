@@ -97,7 +97,9 @@ class Clipboard:
             self.items = [item for item in items]
 
         for item in self.items:
-            self.data['objects'].append(yt_item.copy(self, item))
+            obj_data = yt_item.copy(self, item)
+            if obj_data is not None:
+                self.data['objects'].append(obj_data)
         yt_item.copy_parents(self)
     
     # The main function of Paste operation
@@ -275,6 +277,15 @@ class Clipboard:
         else:
             return rgba
 
+    def getNormal(self, vmap, p, point_id):
+        storage = lx.object.storage()
+        storage.setType('f')
+        storage.setSize(3)
+        if p.MapEvaluate(vmap.ID(), point_id, storage) == False:
+            return None
+        vec = storage.get()
+        return vec
+
     def getAbsolutePosition(self, vmap, v):
         storage = lx.object.storage()
         storage.setType('f')
@@ -321,6 +332,13 @@ class Clipboard:
         storage.setSize(4)
         storage.set(color)
         v.SetMapValue(vmap.ID(), storage)
+
+    def setCornerNormal(self, vmap, p, point_id, vec):
+        storage = lx.object.storage()
+        storage.setType('f')
+        storage.setSize(3)
+        storage.set(vec)
+        p.SetMapValue(point_id, vmap.ID(), storage)
 
     def setEdgePick(self, vmap, e):
         storage = lx.object.storage()
@@ -440,3 +458,15 @@ class Clipboard:
                     return True
             edge_map[(id0, id1)] = True
         return False
+    
+    def is_bone_item(self, item):
+        modo_item = modo.Item(item)
+        try:
+            tag = modo_item.readTag('BONE')
+            if tag and tag != '':
+                return True
+        except Exception:
+            return False
+        return False
+
+
