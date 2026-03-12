@@ -47,7 +47,7 @@ def setup_item(clip, obj_data):
 
     print(f"setup_item: {name} new_obj {clip.new_obj} dup_obj {clip.dup_obj} source_item {clip.source_item} linked_index {linked_index}")
     if clip.new_obj == True or clip.source_item is None:
-        clip.item = clip.scene.addItem(name, c.LOCATOR_TYPE)
+        clip.item = clip.scene.addItem(c.LOCATOR_TYPE, name=name)
         clip.scene.select(clip.item)
     else:
         clip.item = clip.source_item

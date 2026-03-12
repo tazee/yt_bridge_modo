@@ -459,14 +459,48 @@ class Clipboard:
             edge_map[(id0, id1)] = True
         return False
     
-    def is_bone_item(self, item):
+    def is_bone_child(self, item):
         modo_item = modo.Item(item)
         try:
             tag = modo_item.readTag('BONE')
-            if tag and tag != '':
-                return True
         except Exception:
             return False
+        if tag and modo_item.parent:
+            try:
+                parent_tag = modo_item.parent.readTag('BONE')
+            except Exception:
+                parent_tag = None
+            if parent_tag and parent_tag != '':
+                return True
+            try:
+                parent_tag = modo_item.parent.readTag('ARMATURE')
+            except Exception:
+                parent_tag = None
+            if parent_tag and parent_tag != '':
+                return True  
+        return False
+    
+    def is_bone_root(self, item):
+        modo_item = modo.Item(item)
+        try:
+            tag = modo_item.readTag('ARMATURE')
+        except Exception:
+            tag = None
+        if tag and tag != '':
+            return True
+        try:
+            tag = modo_item.readTag('BONE')
+        except Exception:
+            tag = None
+        if tag and modo_item.parent:
+            try:
+                parent_tag = modo_item.parent.readTag('BONE')
+            except Exception:
+                parent_tag = None
+            if parent_tag and parent_tag != '':
+                tag = None  
+        if tag is not None:
+            return True
         return False
 
 

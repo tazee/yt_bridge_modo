@@ -18,8 +18,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 '''
 
-from pydoc import cli
-
 import lx
 import modo
 
@@ -28,6 +26,7 @@ import yt_item_curve
 import yt_item_camera
 import yt_item_light
 import yt_item_locator
+import yt_item_skeleton
 
 # Copy Modo item into clipboard
 def copy(clip, item):
@@ -42,7 +41,7 @@ def copy(clip, item):
         modo_item = modo.Light(item)
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_LOCATOR):
         modo_item = modo.Locator(item)
-        if clip.is_bone_item(item) and modo_item.parent is None:
+        if clip.is_bone_child(item):
             return None
     else:
         print(f"Unsupported item type: {clip.itemType(item)}")
@@ -75,7 +74,7 @@ def copy(clip, item):
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_LIGHT):
         yt_item_light.copy(clip, obj_data)
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_LOCATOR):
-        if clip.is_bone_item(item) and modo_item.parent is None:
+        if clip.is_bone_root(item):
             yt_item_skeleton.copy(clip, obj_data)
         else:
             yt_item_locator.copy(clip, obj_data)
@@ -99,6 +98,8 @@ def paste(clip, obj_data):
         yt_item_light.paste(clip, obj_data)
     elif type == 'EMPTY':
         yt_item_locator.paste(clip, obj_data)
+    elif type == 'ARMATURE':
+        yt_item_skeleton.paste(clip, obj_data)
 
 # Set parent index of object
 def copy_parents(clip):
