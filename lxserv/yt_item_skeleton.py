@@ -22,6 +22,7 @@ from operator import le
 from pydoc import cli
 
 import lx
+import lxu
 import modo
 from math import cos, sin
 
@@ -31,7 +32,91 @@ import yt_xfrm
 
 # Copy Modo item into clipboard
 def copy(clip, obj_data):
+    chanRead = clip.scene.chanRead
+    modo_item = modo.Locator(clip.item)
+
+    chanRead = clip.scene.chanRead
+
+    #locator = lx.object.Locator(clip.item)
+    #print(f"modo_item {modo_item.name} locator {locator}")
+    #M = locator.WorldTransform4(chanRead)
+    valObj = chanRead.Value(modo_item, modo_item.ChannelLookup('wposMatrix'))
+    M4 = lxu.object.Matrix(valObj)
+    M = M4.Get4()
+    m4 = modo.Matrix4(M)
+    m4Inv = m4.inverted()
+
+    data = {}
+
+    # armature header
+    data['armature'] = {}
+    data['armature']['name'] = modo_item.name
+    data['armature']['display_type'] = 'OCTAHEDRAL'
+    data['armature']['use_mirror_x'] = False
+    data['armature']['show_axes'] = False
+
+    items = {}
+    items[modo_item.name] = modo_item
+
+    bones = {}
+
+    # add root bone when the root item is root bone
+    if clip.is_bone_root(clip.item):
+        bone = {}
+        bone['edit'] = {}
+        bone['edit']['head'] = [0.0, 0.0, 0.0]
+        bone['edit']['tail'] = [0.0, 0.0, 0.0]
+        bone['edit']['roll'] = 0.0
+        bone['edit']['use_connect'] = False
+        #bone['edit']['head_radius'] = chanRead.Value(modo_item, modo_item.ChannelLookup('isRadius')) * 10.0
+        #bone['edit']['tail_radius'] = bone['edit']['head_radius']
+        bones[modo_item.name] = bone
+
+    children = modo_item.children(recursive=True, itemType=c.LOCATOR_TYPE)
+    for child in children:
+        #locator = lx.object.Locator(child)
+        #M = locator.WorldTransform4(chanRead)
+        valObj = chanRead.Value(child, child.ChannelLookup('wposMatrix'))
+        M4 = lxu.object.Matrix(valObj)
+        M = M4.Get4()
+        pos = modo.Matrix4._matrix_vectorMultiply(m4Inv, modo.Matrix4(M).position)
+        #print(f"child {child.name} local {modo.Matrix4(M).position} world {pos}")
+        bone = {}
+        bone['edit'] = {}
+        bone['edit']['head'] = [pos.x, pos.y, pos.z]
+        bone['edit']['tail'] = [0.0, 0.0, 0.0]
+        bone['edit']['roll'] = 0.0
+        bone['edit']['use_connect'] = False
+        #bone['edit']['head_radius'] = chanRead.Value(child, child.ChannelLookup('isRadius')) * 10.0
+        #bone['edit']['tail_radius'] = bone['edit']['head_radius']
+        bones[child.name] = bone
+        items[child.name] = child
+
+    # add tail position and radius
+    for bone_name, bone_data in bones.items():
+        edit = bone_data.get('edit', {})
+        head = edit.get('head', [0.0, 0.0, 0.0])
+        head_radius = edit.get('head_radius', 0.25)
+        if bone_name in items:
+            item = items[bone_name]
+            if item.parent is not None:
+                edit['use_connect'] = True
+                parent_name = item.parent.name
+                if parent_name in bones:
+                    parent_data = bones[parent_name]
+                    parent_edit = parent_data.get('edit', {})
+                    parent_edit['tail'] = head
+                    parent_edit['tail_radius'] = head_radius
+                bone_data['parent'] = parent_name
+
+    # remove tail bones
+    for bone_name, item in items.items():
+        if bone_is_tail(bones, bone_name):
+            del bones[bone_name]
+
+    data['bones'] = bones
     obj_data['type'] = 'ARMATURE'
+    obj_data['armature'] = data
 
 # Paste object data of clipboard to Modo object
 def paste(clip, obj_data):
@@ -126,8 +211,8 @@ def get_tail_position(clip, bones, bone_name):
 
 def get_head_radius(bone_data):
     edit = bone_data.get('edit', {})
-    if 'head_radius' in edit:
-        return edit['head_radius'] * 0.1
+    #if 'head_radius' in edit:
+    #    return edit['head_radius'] * 0.1
     if 'head' in edit and 'tail' in edit:
         head = edit['head']
         tail = edit['tail']
@@ -137,8 +222,8 @@ def get_head_radius(bone_data):
 
 def get_tail_radius(bone_data):
     edit = bone_data.get('edit', {})
-    if 'tail_radius' in edit:
-        return edit['tail_radius'] * 0.1
+    #if 'tail_radius' in edit:
+    #    return edit['tail_radius'] * 0.1
     if 'head' in edit and 'tail' in edit:
         head = edit['head']
         tail = edit['tail']
@@ -159,7 +244,7 @@ def setup_item(clip, obj_data):
 
     if clip.new_obj == True or clip.source_item is None:
         clip.item = clip.scene.addItem(c.LOCATOR_TYPE, name=name)
-        clip.setTag('ARMATURE', name)
+        clip.item.setTag('ARMA', name)
         clip.scene.select(clip.item)
     else:
         clip.item = clip.source_item

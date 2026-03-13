@@ -96,10 +96,13 @@ class Clipboard:
         if items is not None:
             self.items = [item for item in items]
 
+        items = []
         for item in self.items:
             obj_data = yt_item.copy(self, item)
             if obj_data is not None:
                 self.data['objects'].append(obj_data)
+                items.append(item)
+        self.items = items
         yt_item.copy_parents(self)
     
     # The main function of Paste operation
@@ -459,44 +462,37 @@ class Clipboard:
             edge_map[(id0, id1)] = True
         return False
     
+    def ItemTag(self, item, name):
+        if item is None:
+            return None
+        try:
+            tag = item.readTag(name)
+            if tag is None or tag == '':
+                return None
+        except Exception:
+            return None
+        return tag
+    
     def is_bone_child(self, item):
         modo_item = modo.Item(item)
-        try:
-            tag = modo_item.readTag('BONE')
-        except Exception:
-            return False
+        tag = self.ItemTag(item, 'BONE')
         if tag and modo_item.parent:
-            try:
-                parent_tag = modo_item.parent.readTag('BONE')
-            except Exception:
-                parent_tag = None
+            parent_tag = self.ItemTag(modo_item.parent,'BONE')
             if parent_tag and parent_tag != '':
                 return True
-            try:
-                parent_tag = modo_item.parent.readTag('ARMATURE')
-            except Exception:
-                parent_tag = None
+            parent_tag = self.ItemTag(modo_item.parent,'ARMA')
             if parent_tag and parent_tag != '':
                 return True  
         return False
     
     def is_bone_root(self, item):
         modo_item = modo.Item(item)
-        try:
-            tag = modo_item.readTag('ARMATURE')
-        except Exception:
-            tag = None
+        tag = self.ItemTag(modo_item,'ARMA')
         if tag and tag != '':
             return True
-        try:
-            tag = modo_item.readTag('BONE')
-        except Exception:
-            tag = None
+        tag = self.ItemTag(modo_item,'BONE')
         if tag and modo_item.parent:
-            try:
-                parent_tag = modo_item.parent.readTag('BONE')
-            except Exception:
-                parent_tag = None
+            parent_tag = self.ItemTag(modo_item.parent,'BONE')
             if parent_tag and parent_tag != '':
                 tag = None  
         if tag is not None:
