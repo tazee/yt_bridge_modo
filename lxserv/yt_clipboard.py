@@ -473,7 +473,7 @@ class Clipboard:
             return None
         return tag
     
-    def is_bone_child(self, item):
+    def is_skeleton_child(self, item):
         modo_item = modo.Item(item)
         tag = self.ItemTag(item, 'BONE')
         if tag and modo_item.parent:
@@ -485,11 +485,25 @@ class Clipboard:
                 return True  
         return False
     
-    def is_bone_root(self, item):
+    def is_skeleton_root(self, item):
         modo_item = modo.Item(item)
         tag = self.ItemTag(modo_item,'ARMA')
         if tag and tag != '':
             return True
+        tag = self.ItemTag(modo_item,'BONE')
+        if tag and modo_item.parent:
+            parent_tag = self.ItemTag(modo_item.parent,'BONE')
+            if parent_tag and parent_tag != '':
+                tag = None  
+        if tag is not None:
+            return True
+        return False
+    
+    def is_joint_root(self, item):
+        modo_item = modo.Item(item)
+        tag = self.ItemTag(modo_item,'ARMA')
+        if tag and tag != '':
+            return False
         tag = self.ItemTag(modo_item,'BONE')
         if tag and modo_item.parent:
             parent_tag = self.ItemTag(modo_item.parent,'BONE')

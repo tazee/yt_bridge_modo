@@ -61,7 +61,7 @@ def copy(clip, obj_data):
     bones = {}
 
     # add root bone when the root item is root bone
-    if clip.is_bone_root(clip.item):
+    if clip.is_joint_root(clip.item):
         bone = {}
         bone['edit'] = {}
         bone['edit']['head'] = [0.0, 0.0, 0.0]

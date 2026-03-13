@@ -41,7 +41,7 @@ def copy(clip, item):
         modo_item = modo.Light(item)
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_LOCATOR):
         modo_item = modo.Locator(item)
-        if clip.is_bone_child(item):
+        if clip.is_skeleton_child(item):
             return None
     else:
         print(f"Unsupported item type: {clip.itemType(item)}")
@@ -74,7 +74,7 @@ def copy(clip, item):
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_LIGHT):
         yt_item_light.copy(clip, obj_data)
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_LOCATOR):
-        if clip.is_bone_root(item):
+        if clip.is_skeleton_root(item):
             yt_item_skeleton.copy(clip, obj_data)
         else:
             yt_item_locator.copy(clip, obj_data)
