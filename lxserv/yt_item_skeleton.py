@@ -92,22 +92,49 @@ def copy(clip, obj_data):
         bones[child.name] = bone
         items[child.name] = child
 
-    # add tail position and radius
+    child_table = {}
+    for bone_name, item in items.items():
+        parent = item.parent
+        if parent is None:
+            continue
+        if parent.name not in child_table:
+            child_table[parent.name] = []
+        child_table[parent.name].append(bone_name)
+
+    for bone_name, child_list in child_table.items():
+        print(f"bone {bone_name} : {child_list}")      
+
+    # add tail position
     for bone_name, bone_data in bones.items():
+        if bone_name not in items:
+            continue
+        item = items[bone_name]
         edit = bone_data.get('edit', {})
-        head = edit.get('head', [0.0, 0.0, 0.0])
-        head_radius = edit.get('head_radius', 0.25)
-        if bone_name in items:
-            item = items[bone_name]
-            if item.parent is not None:
-                edit['use_connect'] = True
-                parent_name = item.parent.name
-                if parent_name in bones:
-                    parent_data = bones[parent_name]
-                    parent_edit = parent_data.get('edit', {})
-                    parent_edit['tail'] = head
-                    parent_edit['tail_radius'] = head_radius
-                bone_data['parent'] = parent_name
+        if item.parent is not None:
+            parent_name = item.parent.name
+            bone_data['parent'] = parent_name
+        if bone_name in child_table:
+            if len(child_table[bone_name]) == 1:
+                child_name = child_table[bone_name][0]
+                child_data = bones[child_name]
+                child_edit = child_data.get('edit', {})
+                child_edit['use_connect'] = True
+                edit['tail'] = child_edit.get('head', [0.0, 0.0, 0.0])
+                print(f"bone_name {bone_name} tail {edit['tail']}")
+            elif len(child_table[bone_name]) > 1:
+                n = len(child_table[bone_name])
+                tail = modo.Vector3([0.0, 0.0, 0.0])
+                for i in range(n):
+                    child_name = child_table[bone_name][i]
+                    child_data = bones[child_name]
+                    child_edit = child_data.get('edit', {})
+                    child_edit['use_connect'] = False
+                    head = modo.Vector3(child_edit.get('head', [0.0, 0.0, 0.0]))
+                    tail += head
+                edit['tail'] = [tail[0] / n, tail[1] / n, tail[2] / n]
+                print(f"bone_name {bone_name} tail {edit['tail']} n {n}")
+
+
 
     # remove tail bones
     for bone_name, item in items.items():
