@@ -21,6 +21,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 import lx
 import modo
 
+import modo.constants as c
+
 import yt_item_mesh
 import yt_item_curve
 import yt_item_camera
@@ -33,7 +35,10 @@ def copy(clip, item):
     clip.item = item
     order = clip.getRotOrder()
 
-    if clip.itemTypeTest(item, lx.symbol.sITYPE_MESH):
+    if item.isAnInstance:
+        print(f"** instance item {item} {item.name} **")
+        modo_item = modo.LocatorSuperType(item)
+    elif clip.itemTypeTest(item, lx.symbol.sITYPE_MESH):
         modo_item = modo.Mesh(item)
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_CAMERA):
         modo_item = modo.Camera(item)
@@ -65,6 +70,15 @@ def copy(clip, item):
     }
 
     clip.item = item
+
+    if item.isAnInstance:
+        graph = item.itemGraph('source')
+        for source in graph.forward():
+            source = modo.Item(source)
+            index = clip.items.index(source) if source in clip.items else -1
+            obj_data['linked_index'] = index
+            return obj_data
+        return None
 
     if clip.itemTypeTest(item, lx.symbol.sITYPE_MESH):
         yt_item_mesh.copy(clip, obj_data)
@@ -127,3 +141,48 @@ def paste_parents(clip):
                     print(f"Set parent of {clip.items[i].UniqueName()} to {modo_item.name}")
                     clip.items[i].setParent(newParent=item)
                     break
+
+def duplicate(clip, objects):
+    items = {}
+    print(f"duplicate: {len(objects)} objects")
+    for obj_data in objects:
+        type = obj_data.get('type', '')
+        name = obj_data.get('name', '')
+        print(f"duplicate: {type} {name}")
+        if type not in clip.import_types:
+            continue
+        source_item = None
+        if type == 'MESH':
+            source_item = clip.lookup_item(name, lx.symbol.sITYPE_MESH)
+        elif type == 'CURVE':
+            source_item = clip.lookup_item(name, lx.symbol.sITYPE_MESH)
+        elif type == 'CAMERA':
+            source_item = clip.lookup_item(name, lx.symbol.sITYPE_CAMERA)
+        elif type == 'LIGHT':
+            source_item = clip.lookup_item(name, lx.symbol.sITYPE_LIGHT)
+        elif type == 'EMPTY':
+            source_item = clip.lookup_item(name, lx.symbol.sITYPE_LOCATOR)
+        elif type == 'ARMATURE':
+            source_item = clip.lookup_item(name, lx.symbol.sITYPE_LOCATOR)
+        else:
+            continue
+        print(f"source_item {source_item} name {name} type {type}")
+        if source_item is None:
+            continue
+        dupl_item = clip.scene.duplicateItem(source_item)
+        items[name] = (source_item, dupl_item)
+        if type == 'ARMATURE':
+            children = source_item.children(recursive=True, itemType=c.LOCATOR_TYPE)
+            for child in children:
+                name = child.name
+                dupl_item = clip.scene.duplicateItem(child)
+                items[name] = (child, dupl_item)
+
+    for _, (source_item, dupl_item) in items.items():
+        if source_item.parent is not None:
+            parent_name = source_item.parent.name
+            if parent_name in items:
+                dupl_parent_item = items[parent_name][1]
+                dupl_item.setParent(newParent=dupl_parent_item)
+            else:
+                dupl_item.setParent(newParent=source_item.parent)

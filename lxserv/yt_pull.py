@@ -72,6 +72,7 @@ class BridgePull(lxu.command.BasicCommand):
         pull_as = lx.eval("yt_bridge.settings pull_as:?")
         clip.new_obj = pull_as == 'NEW_OBJECTS'
         clip.dup_obj = pull_as == 'DUPLICATE_REPLACE'
+        print(f"** paste new_obj {clip.new_obj} dup_obj {clip.dup_obj} **")
     
         clip.paste()
         lx.out(f"YT-Bridge: Pull scene from clipboard")

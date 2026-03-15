@@ -118,7 +118,12 @@ class Clipboard:
                 print('Clipboard/file JSON is not CPMF v1.x')
                 return None
     
-        for obj_data in self.data.get('objects', []):
+        objects = self.data.get('objects', [])
+
+        if self.dup_obj:
+            yt_item.duplicate(self, objects)
+    
+        for obj_data in objects:
             self.item = None
             yt_item.paste(self, obj_data)
 

@@ -22,6 +22,7 @@ from pydoc import cli
 
 import lx
 import lxifc
+import modo
 
 import yt_materials
 import yt_vertices
@@ -145,7 +146,8 @@ def copy(clip, obj_data):
 # Paste object data of clipboard to Modo object
 def paste(clip, obj_data):
     # setup the item to be pasted
-    setup_item(clip, obj_data)
+    if setup_item(clip, obj_data) >= 0:
+        return
 
     clip.coord = clip.data.get('metadata', {}).get('coordinate_system', '').lower()
     clip.unit_scale = float(clip.data.get('metadata', {}).get('unit_scale', 1.0))
@@ -167,12 +169,11 @@ def paste(clip, obj_data):
     normals = mesh_data.get('normals', [])
 
     layer_svc = lx.service.Layer()
-    scan1 = layer_svc.ScanAllocate(lx.symbol.f_LAYERSCAN_EDIT | lx.symbol.f_LAYERSCAN_ALL)
+    scan1 = layer_svc.ScanAllocate(lx.symbol.f_LAYERSCAN_EDIT | lx.symbol.f_LAYERSCAN_ACTIVE)
     if scan1.test() == False or scan1.Count() == 0:
         return
 
     layer_index = lookup_layer_index(clip.item, scan1)
-    print(f"paste: layer_index {layer_index} item {clip.item.Name()}")
 
     clip.mesh = lx.object.Mesh (scan1.MeshEdit (layer_index))
     clip.edge_accessor = lx.object.Edge (clip.mesh.EdgeAccessor ())
@@ -235,7 +236,7 @@ def paste(clip, obj_data):
 
     # Apply edge vertex map values using layer scan since MeshGetPolyEdge 
     # was crashed at Endpoints method
-    scan2 = layer_svc.ScanAllocate(lx.symbol.f_LAYERSCAN_EDIT | lx.symbol.f_LAYERSCAN_ALL)
+    scan2 = layer_svc.ScanAllocate(lx.symbol.f_LAYERSCAN_EDIT | lx.symbol.f_LAYERSCAN_ACTIVE)
     if scan2.test() == False or scan2.Count() == 0:
         return
 
@@ -274,15 +275,17 @@ def setup_item(clip, obj_data):
 
     print(f"setup_item: {name} new_obj {clip.new_obj} dup_obj {clip.dup_obj} source_item {clip.source_item} linked_index {linked_index}")
     if clip.new_obj == True or clip.source_item is None:
-        clip.item = clip.scene.addMesh(obj_data['name'])
-        clip.scene.select(clip.item)
+        if linked_index >= 0:
+            item = clip.items[linked_index]
+            clip.item = clip.scene.duplicateItem(item, instance=True)
+        else:
+            clip.item = clip.scene.addMesh(obj_data['name'])
     else:
         clip.item = clip.source_item
-        if clip.dup_obj:
-            clip.scene.duplicateItem(clip.item)
+    clip.scene.select(clip.item)
 
     # オブジェクトリストに追加
-    print(f"Add item {clip.item.Name()} to items list {len(clip.items)}")
+    print(f"Add item {clip.item.Name()} {clip.item.name} to items list {len(clip.items)}")
     clip.items.append(clip.item)
 
     # トランスフォームデータを新しいオブジェクトにコピーする

@@ -18,9 +18,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 '''
 
-from operator import le
-from pydoc import cli
-
 import lx
 import lxu
 import modo
@@ -272,14 +269,9 @@ def setup_item(clip, obj_data):
     if clip.new_obj == True or clip.source_item is None:
         clip.item = clip.scene.addItem(c.LOCATOR_TYPE, name=name)
         clip.item.setTag('ARMA', name)
-        clip.scene.select(clip.item)
     else:
         clip.item = clip.source_item
-        if clip.dup_obj:
-            clip.scene.duplicateItem(clip.item)
-            children = clip.item.children(recursive=True, itemType=c.LOCATOR_TYPE)
-            for child in children:
-                clip.scene.duplicateItem(child)
+    clip.scene.select(clip.item)
 
     # オブジェクトリストに追加
     clip.items.append(clip.item)

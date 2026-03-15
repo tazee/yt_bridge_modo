@@ -151,7 +151,7 @@ def paste(clip, materials):
 def find_item_by_name(clip, name, type):
     for material in clip.scene.items(type):
         if material.name == name:
-            return mat
+            return material
 
 def find_material_item(clip, name):
     return find_item_by_name(clip, name, 'advancedMaterial')
