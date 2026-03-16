@@ -43,11 +43,14 @@ def copy(clip, obj_data):
     m4 = modo.Matrix4(M)
     m4Inv = m4.inverted()
 
+    if clip.is_joint_root(clip.item):
+        obj_data['name'] = 'Armature_' + modo_item.name
+
     data = {}
 
     # armature header
     data['armature'] = {}
-    data['armature']['name'] = modo_item.name
+    data['armature']['name'] = obj_data['name']
     data['armature']['display_type'] = 'OCTAHEDRAL'
     data['armature']['use_mirror_x'] = False
     data['armature']['show_axes'] = False
@@ -141,11 +144,13 @@ def copy(clip, obj_data):
     data['bones'] = bones
     obj_data['type'] = 'ARMATURE'
     obj_data['armature'] = data
+    return True
 
 # Paste object data of clipboard to Modo object
 def paste(clip, obj_data):
     # setup the item to be pasted
-    setup_item(clip, obj_data)
+    if setup_item(clip, obj_data) >= 0:
+        return
 
     chanWrite = clip.scene.chanWrite
 
@@ -155,13 +160,13 @@ def paste(clip, obj_data):
     bone_items = {}
     armature = obj_data.get('armature', [])
     bones = armature.get('bones', [])
-    print(f"bones {len(bones)}")
+    print(f"Armature {clip.item.name} bones {len(bones)}")
     if len(bones) == 0:
         return None
 
     # add joint locator items
     for bone_name, bone_data in bones.items():
-        item = clip.scene.addJointLocator(bone_name)
+        item = add_jointLocator(clip, bone_name)
         rad = get_head_radius(bone_data)
         chanWrite.Double(item, item.ChannelLookup('isRadius'), rad)
         bone_items[bone_name] = item
@@ -172,6 +177,7 @@ def paste(clip, obj_data):
         pos = get_head_position(clip, bones, bone_name)
         item.position.set(pos)
         parent_name = get_item_parent(bones, bone_name)
+        print(f"bone_name {bone_name} pos {pos} parent_name {parent_name}")
         if parent_name is not None:
             parent = bone_items[parent_name]
             item.setParent(newParent=parent)
@@ -179,8 +185,7 @@ def paste(clip, obj_data):
     # add tail locator at the tail of chain
     for bone_name, _ in bones.items():
         if bone_is_tail(bones, bone_name):
-            tail_name = bone_name + '_tail'
-            item = clip.scene.addJointLocator(tail_name)
+            item = add_tailJointLocator(clip, bones, bone_name)
             pos = get_tail_position(clip, bones, bone_name)
             item.position.set(pos)
             rad = get_tail_radius(bone_data)
@@ -191,6 +196,9 @@ def paste(clip, obj_data):
     # set item transform to the root joints
     if clip.import_transform:
         for bone_name, item in bone_items.items():
+            print(f"bone_name {bone_name} item {item} root {clip.item}")
+            if item == clip.item:
+                continue
             if item.parent is None:
                 item.setParent(newParent=clip.item)
 
@@ -255,6 +263,42 @@ def get_tail_radius(bone_data):
         return vec.length() * 0.05
     return 0.25
 
+def clear_item_xfrms(item):
+    if item is not None:
+        graph = item.itemGraph(lx.symbol.sGRAPH_XFRMCORE)
+        for xfrm in graph.reverse():
+            print(f"item {item.name} xfrm {xfrm} type {xfrm.Type()}")
+            modo.TransformItem(xfrm).clear()
+        item.setParent(newParent=None)
+
+def get_a_child_item(item):
+    children = item.children(recursive=False, itemType=c.LOCATOR_TYPE)
+    if len(children) > 0:
+        return children[0]
+    return None
+
+def add_jointLocator(clip, name):
+    item = None
+    if clip.new_obj == False:
+        item = clip.lookup_item(name, lx.symbol.sITYPE_LOCATOR)
+        clear_item_xfrms(item)
+    if item is None:
+        item = clip.scene.addJointLocator(name)
+    return item
+
+def add_tailJointLocator(clip, bones, bone_name):
+    item = None
+    if clip.new_obj == False:
+        parent = clip.lookup_item(bone_name, lx.symbol.sITYPE_LOCATOR)
+        if parent is not None:
+            item = get_a_child_item(parent)
+            if item is not None:
+                clear_item_xfrms(item)
+    if item is None:
+        item = clip.scene.addJointLocator(bone_name + '_tail')
+    print(f"add_tailJointLocator bone_name {bone_name} item {item.name}")
+    return item
+
 # setup the item to be pasted
 def setup_item(clip, obj_data):
     if clip.import_transform:
@@ -266,9 +310,14 @@ def setup_item(clip, obj_data):
     # コピー元のオブジェクトを検索する
     clip.source_item = clip.lookup_item(name, lx.symbol.sITYPE_LOCATOR)
 
-    if clip.new_obj == True or clip.source_item is None:
-        clip.item = clip.scene.addItem(c.LOCATOR_TYPE, name=name)
-        clip.item.setTag('ARMA', name)
+    inst_item = clip.get_indexed_item(linked_index)
+    print(f"setup_item: {name} new_obj {clip.new_obj} dup_obj {clip.dup_obj} source_item {clip.source_item} inst_item {inst_item}")
+    if clip.new_obj == True or clip.source_item is None or inst_item is not None:
+        if inst_item is not None:
+            clip.item = clip.scene.duplicateItem(inst_item, instance=True)
+        else:
+            clip.item = clip.scene.addItem(c.LOCATOR_TYPE, name=name)
+            clip.item.setTag('ARMA', name)
     else:
         clip.item = clip.source_item
     clip.scene.select(clip.item)

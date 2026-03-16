@@ -43,14 +43,14 @@ def copy(clip, obj_data):
     layer_svc = lx.service.Layer()
     layer_scan = lx.object.LayerScan(layer_svc.ScanAllocate(lx.symbol.f_LAYERSCAN_ALL | lx.symbol.f_LAYERSCAN_MARKALL))
     if layer_scan.test() == False:
-        return None
+        return False
 
     # get the base mesh of the item
     layer_index = lookup_layer_index(clip.item, layer_scan)
 
     clip.mesh = lx.object.Mesh (layer_scan.MeshBase (layer_index))
     if clip.mesh == None:
-        return None
+        return False
     
     clip.edge_accessor = lx.object.Edge (clip.mesh.EdgeAccessor ())
     clip.point_accessor = lx.object.Point (clip.mesh.PointAccessor ())
@@ -73,7 +73,7 @@ def copy(clip, obj_data):
         clip.selType = lx.symbol.iSEL_POLYGON
 
     if len(clip.polygon_ids) == 0:
-        return None
+        return False
 
     # store all vertex maps
     setup_vmap_ids(clip)
@@ -142,6 +142,7 @@ def copy(clip, obj_data):
 
     obj_data['type'] = 'MESH'
     obj_data['mesh'] = data
+    return True
 
 # Paste object data of clipboard to Modo object
 def paste(clip, obj_data):
@@ -273,11 +274,11 @@ def setup_item(clip, obj_data):
     # コピー元のオブジェクトを検索する
     clip.source_item = clip.lookup_item(name, lx.symbol.sITYPE_MESH)
 
-    print(f"setup_item: {name} new_obj {clip.new_obj} dup_obj {clip.dup_obj} source_item {clip.source_item} linked_index {linked_index}")
-    if clip.new_obj == True or clip.source_item is None:
-        if linked_index >= 0:
-            item = clip.items[linked_index]
-            clip.item = clip.scene.duplicateItem(item, instance=True)
+    inst_item = clip.get_indexed_item(linked_index)
+    print(f"setup_item: {name} new_obj {clip.new_obj} dup_obj {clip.dup_obj} source_item {clip.source_item} inst_item {inst_item}")
+    if clip.new_obj == True or clip.source_item is None or inst_item is not None:
+        if inst_item is not None:
+            clip.item = clip.scene.duplicateItem(inst_item, instance=True)
         else:
             clip.item = clip.scene.addMesh(obj_data['name'])
     else:

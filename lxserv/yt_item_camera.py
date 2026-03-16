@@ -49,11 +49,13 @@ def copy(clip, obj_data):
       [ 0.0, -1.0,  0.0],
     ]
     obj_data['camera'] = data
+    return True
 
 # Paste object data of clipboard to Modo object
 def paste(clip, obj_data):
     # setup the item to be pasted
-    setup_item(clip, obj_data)
+    if setup_item(clip, obj_data) >= 0:
+        return
 
     print(f"** paste item {clip.item.Name()} {clip.item.Type()} **")
     chanWrite = clip.scene.chanWrite
@@ -88,9 +90,13 @@ def setup_item(clip, obj_data):
     # コピー元のオブジェクトを検索する
     clip.source_item = clip.lookup_item(name, lx.symbol.sITYPE_CAMERA)
 
-    print(f"setup_item: {name} new_obj {clip.new_obj} dup_obj {clip.dup_obj} source_item {clip.source_item} linked_index {linked_index}")
-    if clip.new_obj == True or clip.source_item is None:
-        clip.item = clip.scene.addCamera(name)
+    inst_item = clip.get_indexed_item(linked_index)
+    print(f"setup_item: {name} new_obj {clip.new_obj} dup_obj {clip.dup_obj} source_item {clip.source_item} inst_item {inst_item}")
+    if clip.new_obj == True or clip.source_item is None or inst_item is not None:
+        if inst_item is not None:
+            clip.item = clip.scene.duplicateItem(inst_item, instance=True)
+        else:
+            clip.item = clip.scene.addCamera(name)
     else:
         clip.item = clip.source_item
     clip.scene.select(clip.item)

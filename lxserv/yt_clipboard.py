@@ -52,6 +52,7 @@ class Clipboard:
         self.selType = None
         self.base_nvert = 0
         self.items = []
+        self.indexed_items = []
         self.select_pasted = False
         self.deselect_before_paste = True
         self.new_obj = True
@@ -66,6 +67,7 @@ class Clipboard:
         self.error = None
         self.selected_only = False
         self.scene = modo.Scene()
+        self.source_items = [item for item in self.scene.items()]
     
     def clear(self):
         self.materials.clear()
@@ -123,9 +125,13 @@ class Clipboard:
         if self.dup_obj:
             yt_item.duplicate(self, objects)
     
-        for obj_data in objects:
+        #for obj_data in objects:
+        self.indexed_items = [None] * len(objects)
+        for i, obj_data in enumerate(objects):
+            print(f"[{i}] {obj_data['name']} {obj_data['type']}")
             self.item = None
             yt_item.paste(self, obj_data)
+            self.indexed_items[i] = self.item
 
         if self.import_transform:
             yt_item.paste_parents(self)
@@ -447,7 +453,7 @@ class Clipboard:
 
     # Lookup object in the current scene based on the clipboard data
     def lookup_item(self, name, type):
-        for item in self.scene.items():
+        for item in self.source_items:
             if item.name == name and item.type == type:
                 return item
         return None
@@ -518,4 +524,9 @@ class Clipboard:
             return True
         return False
 
-
+    def get_indexed_item(self, index):
+        if index >= 0 and index < len(self.indexed_items) and self.indexed_items[index] is not None:
+            return self.indexed_items[index]
+        else:
+            return None
+    

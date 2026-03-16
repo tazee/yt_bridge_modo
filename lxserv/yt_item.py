@@ -59,7 +59,7 @@ def copy(clip, item):
     quat.fromMatrix4(modo.Matrix4().fromEuler(rot,order))
 
     obj_data = {
-        'name': clip.item.UniqueName(),
+        'name': clip.item.name,
         'type': '',
         'object_transform': {
             'translation': [pos[0], pos[1], pos[2]],
@@ -75,6 +75,16 @@ def copy(clip, item):
         graph = item.itemGraph('source')
         for source in graph.forward():
             source = modo.Item(source)
+            if clip.itemTypeTest(source, lx.symbol.sITYPE_MESH):
+                obj_data['type'] = 'MESH'
+            elif clip.itemTypeTest(source, lx.symbol.sITYPE_CAMERA):
+                obj_data['type'] = 'CAMERA'
+            elif clip.itemTypeTest(source, lx.symbol.sITYPE_LIGHT):
+                obj_data['type'] = 'LIGHT'
+            elif clip.itemTypeTest(source, lx.symbol.sITYPE_LOCATOR) and clip.is_skeleton_root(source):
+                obj_data['type'] = 'ARMATURE'
+            else:
+                obj_data['type'] = 'EMPTY'
             index = clip.items.index(source) if source in clip.items else -1
             obj_data['linked_index'] = index
             return obj_data
@@ -92,6 +102,9 @@ def copy(clip, item):
             yt_item_skeleton.copy(clip, obj_data)
         else:
             yt_item_locator.copy(clip, obj_data)
+
+    if obj_data['type'] == '':
+        obj_data['type'] = 'EMPTY'
 
     return obj_data
 
@@ -142,6 +155,18 @@ def paste_parents(clip):
                     clip.items[i].setParent(newParent=item)
                     break
 
+def get_armature_source(clip, obj_data, name):
+    source_item = clip.lookup_item(name, lx.symbol.sITYPE_LOCATOR)
+    if source_item is not None:
+        return source_item
+    bones = obj_data.get('armature', {}).get('bones', {})
+    for bone_name, bone_data in bones.items():
+        parent = bone_data.get('parent', None)
+        if parent is None:
+            return clip.lookup_item(bone_name, lx.symbol.sITYPE_LOCATOR)
+    return None
+
+# Duplicate objects
 def duplicate(clip, objects):
     items = {}
     print(f"duplicate: {len(objects)} objects")
@@ -163,7 +188,8 @@ def duplicate(clip, objects):
         elif type == 'EMPTY':
             source_item = clip.lookup_item(name, lx.symbol.sITYPE_LOCATOR)
         elif type == 'ARMATURE':
-            source_item = clip.lookup_item(name, lx.symbol.sITYPE_LOCATOR)
+            source_item = get_armature_source(clip, obj_data, name)
+            name = source_item.name
         else:
             continue
         print(f"source_item {source_item} name {name} type {type}")
@@ -178,7 +204,7 @@ def duplicate(clip, objects):
                 dupl_item = clip.scene.duplicateItem(child)
                 items[name] = (child, dupl_item)
 
-    for _, (source_item, dupl_item) in items.items():
+    for name, (source_item, dupl_item) in items.items():
         if source_item.parent is not None:
             parent_name = source_item.parent.name
             if parent_name in items:
