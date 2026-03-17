@@ -124,15 +124,19 @@ def copy(clip, obj_data):
                 print(f"bone_name {bone_name} tail {edit['tail']}")
             elif len(child_table[bone_name]) > 1:
                 n = len(child_table[bone_name])
-                tail = modo.Vector3([0.0, 0.0, 0.0])
+                #tail = modo.Vector3([0.0, 0.0, 0.0])
                 for i in range(n):
                     child_name = child_table[bone_name][i]
                     child_data = bones[child_name]
                     child_edit = child_data.get('edit', {})
                     child_edit['use_connect'] = False
-                    head = modo.Vector3(child_edit.get('head', [0.0, 0.0, 0.0]))
-                    tail += head
-                edit['tail'] = [tail[0] / n, tail[1] / n, tail[2] / n]
+                    #head = modo.Vector3(child_edit.get('head', [0.0, 0.0, 0.0]))
+                    #tail += head
+                #edit['tail'] = [tail[0] / n, tail[1] / n, tail[2] / n]
+                child_name = child_table[bone_name][n-1]
+                child_data = bones[child_name]
+                child_edit = child_data.get('edit', {})
+                edit['tail'] = child_edit.get('head', [0.0, 0.0, 0.0])
                 print(f"bone_name {bone_name} tail {edit['tail']} n {n}")
 
 
@@ -211,6 +215,8 @@ def get_item_parent(bones, bone_name):
 
 # return True if the given bone is the tail of chain
 def bone_is_tail(bones, bone_name):
+    if bone_name not in bones:
+        return False
     for name, data in bones.items():
         parent = data.get('parent', None)
         if parent == bone_name:
@@ -268,8 +274,10 @@ def clear_item_xfrms(item):
     if item is not None:
         graph = item.itemGraph(lx.symbol.sGRAPH_XFRMCORE)
         for xfrm in graph.reverse():
-            print(f"item {item.name} xfrm {xfrm} type {xfrm.Type()}")
-            modo.TransformItem(xfrm).clear()
+            try:
+                modo.TransformItem(xfrm).clear()
+            except Exception:
+                pass
         item.setParent(newParent=None)
 
 def get_a_child_item(item):

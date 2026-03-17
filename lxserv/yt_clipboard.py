@@ -145,11 +145,14 @@ class Clipboard:
         return yt_file.write(self, format=format, filename=filename)
     
     def getRotOrder(self):
-        locator = lx.object.Locator(self.item)
-        xfrm = locator.GetTransformItem(lx.symbol.iXFRM_ROTATION)
-        chan = xfrm.ChannelLookup(lx.symbol.sICHAN_ROTATION_ORDER)
-        chan_read = lx.object.ChannelRead(self.scene.Channels(None, 0.0))
-        rot_order = chan_read.Integer(xfrm, chan)
+        try:
+            locator = lx.object.Locator(self.item)
+            xfrm = locator.GetTransformItem(lx.symbol.iXFRM_ROTATION)
+            chan = xfrm.ChannelLookup(lx.symbol.sICHAN_ROTATION_ORDER)
+            chan_read = lx.object.ChannelRead(self.scene.Channels(None, 0.0))
+            rot_order = chan_read.Integer(xfrm, chan)
+        except Exception:
+            return 'ZXY'
         if rot_order == 0:
             return 'XYZ'
         elif rot_order == 1:
@@ -161,7 +164,7 @@ class Clipboard:
         elif rot_order == 4:
             return 'ZXY'
         else:
-            return 'ZYX'
+            return 'ZXY'
     
     def setRotOrder(self, order):
         locator = lx.object.Locator(self.item)
