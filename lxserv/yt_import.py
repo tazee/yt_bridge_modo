@@ -22,6 +22,11 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import lx
 import lxu.command
+import modo
+import pathlib
+import logging
+
+import yt_clipboard
 
 class BridgeImport(lxu.command.BasicCommand):
 
@@ -39,8 +44,55 @@ class BridgeImport(lxu.command.BasicCommand):
         pass
 
     def basic_Execute(self, msg, flags):
-        format = lx.eval("yt_bridge.settings format:?")
-        lx.out(f"YT-Bridge: Import scene to clipboard {format}")
+        inpath = modo.dialogs.customFile('fileOpen', 'Import Scene', ('BINARY', 'TEXT',),
+                                   ('Binary File (msgpack)', 'Text File (JSON)'), ('*.bin', '*.json',))
+        if inpath is None:
+            return
+
+        suffixes = [s.lower() for s in pathlib.Path(inpath).suffixes]
+        if '.bin' in suffixes:
+            format = 'BINARY'
+        elif '.json' in suffixes:
+            format = 'TEXT'
+        else:
+            format = lx.eval("yt_bridge.settings format:?")
+
+        lx.out(f"YT-Bridge: Import scene to clipboard {format} {inpath}")
+        clip = yt_clipboard.Clipboard()
+        clip.read(format=format, filename=inpath)
+        if clip.is_empty():
+            logging.warning('Empty Clipbord')
+            return
+
+        pull_mesh = lx.eval("yt_bridge.settings pull_mesh:?")
+        pull_curve = lx.eval("yt_bridge.settings pull_curve:?")
+        pull_empty = lx.eval("yt_bridge.settings pull_empty:?")
+        pull_light = lx.eval("yt_bridge.settings pull_light:?")
+        pull_camera = lx.eval("yt_bridge.settings pull_camera:?")
+        pull_armature = lx.eval("yt_bridge.settings pull_armature:?")
+        clip.import_types = []
+        if pull_mesh:
+            clip.import_types.append('MESH')
+        if pull_curve:
+            clip.import_types.append('CURVE')
+        if pull_empty:
+            clip.import_types.append('EMPTY')
+        if pull_light:
+            clip.import_types.append('LIGHT')
+        if pull_camera:
+            clip.import_types.append('CAMERA')
+        if pull_armature:
+            clip.import_types.append('ARMATURE')
+
+        clip.replace_material = lx.eval("yt_bridge.settings pull_material:?")
+        clip.import_transform = lx.eval("yt_bridge.settings pull_transform:?")
+        pull_as = lx.eval("yt_bridge.settings pull_as:?")
+        clip.new_obj = pull_as == 'NEW_OBJECTS'
+        clip.dup_obj = pull_as == 'DUPLICATE_REPLACE'
+        print(f"** paste new_obj {clip.new_obj} dup_obj {clip.dup_obj} **")
+    
+        clip.paste()
+        lx.out(f"YT-Bridge: Import scene from clipboard file")
 
     def cmd_Query(self, index, vaQuery):
         lx.notimpl()

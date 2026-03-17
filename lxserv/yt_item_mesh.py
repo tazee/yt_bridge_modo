@@ -310,7 +310,7 @@ def setup_mesh_elements(clip):
     index = 0
     for i in range(clip.mesh.PointCount()):
         v = clip.PointByIndex(i)
-        if clip.selected(v):
+        if clip.selected(v) or clip.selected_only == False:
             clip.vertex_indices[i] = index
             clip.vertex_ids.append(v.ID())
             index += 1
@@ -320,7 +320,7 @@ def setup_mesh_elements(clip):
     for i in range(clip.mesh.EdgeCount()):
         e = clip.EdgeByIndex(i)
         id0, id1 = e.Endpoints()
-        if clip.selected_point(id0) and clip.selected_point(id1):
+        if (clip.selected_point(id0) and clip.selected_point(id1)) or clip.selected_only == False:
             clip.edge_ids.append(e.ID())
 
     # store selected polygons
@@ -332,7 +332,7 @@ def setup_mesh_elements(clip):
             ptype != lx.symbol.iPTYP_SUBD and \
             ptype != lx.symbol.iPTYP_PSUB:
             continue
-        if clip.selected(p):
+        if clip.selected(p) or clip.selected_only == False:
             clip.polygon_ids.append(p.ID())
 
     if clip.selType == lx.symbol.iSEL_VERTEX:

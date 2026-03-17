@@ -486,10 +486,9 @@ class Clipboard:
     
     def is_skeleton_child(self, item):
         modo_item = modo.Item(item)
-        tag = self.ItemTag(item, 'BONE')
-        if tag and modo_item.parent:
-            parent_tag = self.ItemTag(modo_item.parent,'BONE')
-            if parent_tag and parent_tag != '':
+        is_joint = self.is_joint(modo_item)
+        if is_joint and modo_item.parent:
+            if self.is_joint(modo_item.parent):
                 return True
             parent_tag = self.ItemTag(modo_item.parent,'ARMA')
             if parent_tag and parent_tag != '':
@@ -501,12 +500,14 @@ class Clipboard:
         tag = self.ItemTag(modo_item,'ARMA')
         if tag and tag != '':
             return True
+        return self.is_joint_root(item)
+    
+    def is_joint(self, item):
+        modo_item = modo.Item(item)
         tag = self.ItemTag(modo_item,'BONE')
-        if tag and modo_item.parent:
-            parent_tag = self.ItemTag(modo_item.parent,'BONE')
-            if parent_tag and parent_tag != '':
-                tag = None  
         if tag is not None:
+            return True
+        if lx.object.Item(item).PackageTest('ik.joint'):
             return True
         return False
     
@@ -515,14 +516,11 @@ class Clipboard:
         tag = self.ItemTag(modo_item,'ARMA')
         if tag and tag != '':
             return False
-        tag = self.ItemTag(modo_item,'BONE')
-        if tag and modo_item.parent:
-            parent_tag = self.ItemTag(modo_item.parent,'BONE')
-            if parent_tag and parent_tag != '':
-                tag = None  
-        if tag is not None:
-            return True
-        return False
+        is_joint = self.is_joint(item)
+        if is_joint and modo_item.parent:
+            if self.is_joint(item.parent):
+                is_joint = False  
+        return is_joint
 
     def get_indexed_item(self, index):
         if index >= 0 and index < len(self.indexed_items) and self.indexed_items[index] is not None:

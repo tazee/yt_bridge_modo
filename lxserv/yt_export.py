@@ -19,6 +19,10 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import lx
 import lxu.command
+import modo
+import pathlib
+
+import yt_clipboard
 
 class BridgeExport(lxu.command.BasicCommand):
 
@@ -36,8 +40,43 @@ class BridgeExport(lxu.command.BasicCommand):
         pass
 
     def basic_Execute(self, msg, flags):
-        format = lx.eval("yt_bridge.settings format:?")
-        lx.out(f"YT-Bridge: Export scene to clipboard {format}")
+        outpath = modo.dialogs.customFile('fileSave', 'Export Scene', ('BINARY', 'TEXT',),
+                                    ('Binary File (msgpack)', 'Text File (JSON)'), ext=('bin', 'json',))
+        if outpath is None:
+            return
+
+        suffixes = [s.lower() for s in pathlib.Path(outpath).suffixes]
+        if '.bin' in suffixes:
+            format = 'BINARY'
+        elif '.json' in suffixes:
+            format = 'TEXT'
+        else:
+            format = lx.eval("yt_bridge.settings format:?")
+
+        clip = yt_clipboard.Clipboard()
+
+        push_objects = lx.eval("yt_bridge.settings push_objects:?")
+
+        items = []
+        for item in clip.scene.items():
+            modo_item = modo.Item(item)
+            if clip.itemTypeTest(modo_item, lx.symbol.sITYPE_LOCATOR) == False:
+                continue
+            if push_objects == 'ALL_MESHES' or push_objects == 'SELECTED_FACES':
+                if modo_item.type != lx.symbol.sITYPE_MESH:
+                    continue
+            if push_objects == 'SELECTED_OBJECTS' or push_objects == 'SELECTED_FACES':
+                if not modo_item.selected:
+                    continue
+            print(f"Item: {modo_item.name} Type: {modo_item.type} Selected: {modo_item.selected}")
+            items.append(modo_item)
+
+        if push_objects == 'SELECTED_FACES':
+            clip.selected_only = True
+
+        clip.copy(items)
+        clip.write(format=format, filename=outpath)
+        lx.out(f"YT-Bridge: Export scene to clipboard file {clip.filename}")
 
     def cmd_Query(self, index, vaQuery):
         lx.notimpl()

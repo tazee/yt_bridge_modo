@@ -36,7 +36,6 @@ def copy(clip, item):
     order = clip.getRotOrder()
 
     if item.isAnInstance:
-        print(f"** instance item {item} {item.name} **")
         modo_item = modo.LocatorSuperType(item)
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_MESH):
         modo_item = modo.Mesh(item)
@@ -45,7 +44,7 @@ def copy(clip, item):
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_LIGHT):
         modo_item = modo.Light(item)
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_LOCATOR):
-        modo_item = modo.Locator(item)
+        modo_item = modo.LocatorSuperType(item)
         if clip.is_skeleton_child(item):
             return None
     else:
@@ -189,7 +188,8 @@ def duplicate(clip, objects):
             source_item = clip.lookup_item(name, lx.symbol.sITYPE_LOCATOR)
         elif type == 'ARMATURE':
             source_item = get_armature_source(clip, obj_data, name)
-            name = source_item.name
+            if source_item is not None:
+                name = source_item.name
         else:
             continue
         print(f"source_item {source_item} name {name} type {type}")
@@ -212,3 +212,7 @@ def duplicate(clip, objects):
                 dupl_item.setParent(newParent=dupl_parent_item)
             else:
                 dupl_item.setParent(newParent=source_item.parent)
+
+    for _, (source_item, dupl_item) in items.items():
+        if dupl_item.parent is None:
+            lx.eval('layer.setVisibility %s 0' % dupl_item.Ident())

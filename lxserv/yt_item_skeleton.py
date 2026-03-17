@@ -112,7 +112,8 @@ def copy(clip, obj_data):
         edit = bone_data.get('edit', {})
         if item.parent is not None:
             parent_name = item.parent.name
-            bone_data['parent'] = parent_name
+            if clip.is_joint(item.parent):
+                bone_data['parent'] = parent_name
         if bone_name in child_table:
             if len(child_table[bone_name]) == 1:
                 child_name = child_table[bone_name][0]

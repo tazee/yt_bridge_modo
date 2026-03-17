@@ -23,14 +23,13 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 import json
 import os
 import pathlib
-from pydoc import cli
 import subprocess
 import sys
 import tempfile
 
 use_msgpack = False
 try:
-    from ..python import msgpack
+    from python import msgpack
     use_msgpack = True
 except ImportError:
     msgpack = None
