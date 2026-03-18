@@ -62,6 +62,10 @@ class BridgeExport(lxu.command.BasicCommand):
             modo_item = modo.Item(item)
             if clip.itemTypeTest(modo_item, lx.symbol.sITYPE_LOCATOR) == False:
                 continue
+            ident = lx.object.Item(item).Ident()
+            vis = lx.eval(f'layer.setVisibility {ident} ?')
+            if vis == 0:
+                continue
             if push_objects == 'ALL_MESHES' or push_objects == 'SELECTED_FACES':
                 if modo_item.type != lx.symbol.sITYPE_MESH:
                     continue

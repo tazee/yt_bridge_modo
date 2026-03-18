@@ -101,9 +101,6 @@ def copy(clip, obj_data):
             child_table[parent.name] = []
         child_table[parent.name].append(bone_name)
 
-    for bone_name, child_list in child_table.items():
-        print(f"bone {bone_name} : {child_list}")      
-
     # add tail position
     for bone_name, bone_data in bones.items():
         if bone_name not in items:
@@ -121,7 +118,6 @@ def copy(clip, obj_data):
                 child_edit = child_data.get('edit', {})
                 child_edit['use_connect'] = True
                 edit['tail'] = child_edit.get('head', [0.0, 0.0, 0.0])
-                print(f"bone_name {bone_name} tail {edit['tail']}")
             elif len(child_table[bone_name]) > 1:
                 n = len(child_table[bone_name])
                 #tail = modo.Vector3([0.0, 0.0, 0.0])
@@ -137,7 +133,7 @@ def copy(clip, obj_data):
                 child_data = bones[child_name]
                 child_edit = child_data.get('edit', {})
                 edit['tail'] = child_edit.get('head', [0.0, 0.0, 0.0])
-                print(f"bone_name {bone_name} tail {edit['tail']} n {n}")
+            #print(f"bone_name {bone_name} tail {edit['tail']}")
 
 
 
@@ -182,7 +178,6 @@ def paste(clip, obj_data):
         pos = get_head_position(clip, bones, bone_name)
         item.position.set(pos)
         parent_name = get_item_parent(bones, bone_name)
-        print(f"bone_name {bone_name} pos {pos} parent_name {parent_name}")
         if parent_name is not None:
             parent = bone_items[parent_name]
             item.setParent(newParent=parent)
@@ -201,7 +196,6 @@ def paste(clip, obj_data):
     # set item transform to the root joints
     if clip.import_transform:
         for bone_name, item in bone_items.items():
-            print(f"bone_name {bone_name} item {item} root {clip.item}")
             if item == clip.item:
                 continue
             if item.parent is None:
@@ -305,7 +299,6 @@ def add_tailJointLocator(clip, bones, bone_name):
                 clear_item_xfrms(item)
     if item is None:
         item = clip.scene.addJointLocator(bone_name + '_tail')
-    print(f"add_tailJointLocator bone_name {bone_name} item {item.name}")
     return item
 
 # setup the item to be pasted

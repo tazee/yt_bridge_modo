@@ -78,7 +78,7 @@ def copy_textures(clip, material):
     textures = []
     # iterate all child items under mask item
     if not mask:
-        layers = clip.get_imageMap_items()
+        layers = get_imageMap_items(clip)
     else:
         layers = mask.children()
     if not layers:
@@ -87,11 +87,13 @@ def copy_textures(clip, material):
         # imageMap may have texture image and uv map
         if layer.type == 'imageMap':
             # convert Modo's effect name to Blender's one
-            effect = clip.get_effect_name(layer)
+            effect = get_effect_name(clip, layer)
             if effect is None:
                 continue
             texture = {
-                'type': effect
+                'type': effect,
+                'uv_map': None,
+                'image': None
             }
             # find texture locator and videoStill item linking to the image map
             for it in layer.itemGraph (lx.symbol.sGRAPH_SHADELOC).forward ():
@@ -118,7 +120,7 @@ def copy_textures(clip, material):
                     filename = channel.get()
                     texture['image'] = filename
 
-            if texture.get['uv_map'] is not None and texture.get['image'] is not None:
+            if texture['uv_map'] is not None and texture['image'] is not None:
                 textures.append(texture)
     if len(textures) == 0:
         return None
