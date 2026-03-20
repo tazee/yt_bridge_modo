@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<package version="1610">
+	<kit name="yt_bridge_modo" restart="YES">
+		<source target="yt_bridge_modo/index.cfg">index.cfg</source>
+		<source target="yt_bridge_modo/LICENSE">LICENSE</source>
+		<source target="yt_bridge_modo/icons.cfg">icons.cfg</source>
+		<source target="yt_bridge_modo/lxserv/yt_vertex_shapes.py">lxserv/yt_vertex_shapes.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_edge_freestyle.py">lxserv/yt_edge_freestyle.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_uv_sets.py">lxserv/yt_uv_sets.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_item_camera.py">lxserv/yt_item_camera.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_item.py">lxserv/yt_item.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_clipboard.py">lxserv/yt_clipboard.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_push.py">lxserv/yt_push.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_vertices.py">lxserv/yt_vertices.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_file.py">lxserv/yt_file.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_vertex_groups.py">lxserv/yt_vertex_groups.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_edges.py">lxserv/yt_edges.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_settings.py">lxserv/yt_settings.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_colors.py">lxserv/yt_colors.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_item_light.py">lxserv/yt_item_light.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_item_mesh.py">lxserv/yt_item_mesh.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_item_skeleton.py">lxserv/yt_item_skeleton.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_util.py">lxserv/yt_util.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_xfrm.py">lxserv/yt_xfrm.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_materials.py">lxserv/yt_materials.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_import.py">lxserv/yt_import.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_polygons.py">lxserv/yt_polygons.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_item_locator.py">lxserv/yt_item_locator.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_export.py">lxserv/yt_export.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_selection_sets.py">lxserv/yt_selection_sets.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_face_freestyle.py">lxserv/yt_face_freestyle.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_item_curve.py">lxserv/yt_item_curve.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_normals.py">lxserv/yt_normals.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_pull.py">lxserv/yt_pull.py</source>
+		<source target="yt_bridge_modo/python/__init__.py">python/__init__.py</source>
+		<source target="yt_bridge_modo/python/msgpack/__init__.py">python/msgpack/__init__.py</source>
+		<source target="yt_bridge_modo/python/msgpack/exceptions.py">python/msgpack/exceptions.py</source>
+		<source target="yt_bridge_modo/python/msgpack/fallback.py">python/msgpack/fallback.py</source>
+		<source target="yt_bridge_modo/python/msgpack/ext.py">python/msgpack/ext.py</source>
+		<source target="yt_bridge_modo/images/icons_2800.png">images/icons_2800.png</source>
+		<source target="yt_bridge_modo/images/icons_32.png">images/icons_32.png</source>
+		<source target="yt_bridge_modo/images/icons_20.png">images/icons_20.png</source>
+	</kit>
+	<message button="Help">yt_bridge_modo Kit installation complete.</message>
+</package>
