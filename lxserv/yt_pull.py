@@ -27,7 +27,6 @@ import yt_clipboard
 
 class BridgePull(lxu.command.BasicCommand):
     def __init__(self):
-        lx.out("YT-Bridge Pull: initializing")
         lxu.command.BasicCommand.__init__(self)
 
     def cmd_Flags(self):
@@ -72,7 +71,6 @@ class BridgePull(lxu.command.BasicCommand):
         pull_as = lx.eval("yt_bridge.settings pull_as:?")
         clip.new_obj = pull_as == 'NEW_OBJECTS'
         clip.dup_obj = pull_as == 'DUPLICATE_REPLACE'
-        print(f"** paste new_obj {clip.new_obj} dup_obj {clip.dup_obj} **")
     
         clip.paste()
         lx.out(f"YT-Bridge: Pull scene from clipboard")
