@@ -40,8 +40,8 @@ def copy(clip, obj_data):
         data['type'] = 'SPOT'
         cone = chanRead.Value(modo_item, modo_item.ChannelLookup(lx.symbol.sICHAN_SPOTLIGHT_CONE))
         data['spot_size'] = cone
-        radius = chanRead.Value(modo_item, modo_item.ChannelLookup(lx.symbol.sICHAN_SPOTLIGHT_RADIUS))
-        data['shadow_soft_size'] = radius
+        softEdge = chanRead.Value(modo_item, modo_item.ChannelLookup(lx.symbol.sICHAN_SPOTLIGHT_EDGE))
+        data['spot_blend'] = 1.0 - softEdge / cone
     elif type_name == lx.symbol.sITYPE_POINTLIGHT:
         data['type'] = 'POINT'
         radius = chanRead.Value(modo_item, modo_item.ChannelLookup(lx.symbol.sICHAN_POINTLIGHT_RADIUS))
@@ -63,6 +63,10 @@ def copy(clip, obj_data):
     if material is not None:
         color = material.lightCol
         data['color'] = color.get()
+
+    intensity = chanRead.Value(modo_item, modo_item.ChannelLookup(lx.symbol.sICHAN_LIGHT_RADIANCE))
+    # Blender energy range (0-200), Modo intensity range (0-5)
+    data['energy'] = intensity * 40.0
 
     obj_data['type'] = 'LIGHT'
     obj_data['view_basis_matrix'] = [
@@ -93,14 +97,15 @@ def paste(clip, obj_data):
         chanWrite.Double(modo_item, modo_item.ChannelLookup(lx.symbol.sICHAN_LIGHTMATERIAL_LIGHTCOL+".B"), b)
     # Spot Size
     if 'spot_size' in obj_data:
-        value = obj_data.get('spot_size')
+        cone = obj_data.get('spot_size')
         if type == 'SPOT':
-            chanWrite.Double(modo_item, modo_item.ChannelLookup(lx.symbol.sICHAN_SPOTLIGHT_CONE), value)
-    # Spot Size
+            chanWrite.Double(modo_item, modo_item.ChannelLookup(lx.symbol.sICHAN_SPOTLIGHT_CONE), cone)
+            if 'spot_blend' in obj_data:
+                softEdge = (1.0 - obj_data.get('spot_blend')) * cone
+                chanWrite.Double(modo_item, modo_item.ChannelLookup(lx.symbol.sICHAN_SPOTLIGHT_EDGE), softEdge)
+    # Shadow Soft Size
     if 'shadow_soft_size' in obj_data:
         value = obj_data.get('shadow_soft_size')
-        if type == 'SPOT':
-            chanWrite.Double(modo_item, modo_item.ChannelLookup(lx.symbol.sICHAN_SPOTLIGHT_RADIUS), value)
         if type == 'POINT':
             chanWrite.Double(modo_item, modo_item.ChannelLookup(lx.symbol.sICHAN_POINTLIGHT_RADIUS), value)
         if type == 'SUN':
@@ -116,6 +121,10 @@ def paste(clip, obj_data):
         if type == 'AREA':
             shape = 1 if value == 'ELLIPSE' else 0
             chanWrite.Integer(modo_item, modo_item.ChannelLookup(lx.symbol.LXsICHAN_AREALIGHT_SHAPE), shape)
+    # Energy
+    if 'energy' in obj_data:
+        value = obj_data.get('energy') / 40.0
+        chanWrite.Double(modo_item, modo_item.ChannelLookup(lx.symbol.sICHAN_LIGHT_RADIANCE), value)
 
 
 # setup the item to be pasted

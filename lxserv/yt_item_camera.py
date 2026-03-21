@@ -41,6 +41,8 @@ def copy(clip, obj_data):
         data['dof'] = {}
         data['dof']['use_dof'] = True if dof else False
         data['dof']['focus_distance'] = chanRead.Value(modo_item, modo_item.ChannelLookup('focusDist'))
+    # Sensor Fit
+    data['sensor_fit'] = 'VERTICAL'
 
     obj_data['type'] = 'CAMERA'
     obj_data['view_basis_matrix'] = [
@@ -67,7 +69,7 @@ def paste(clip, obj_data):
         projType = obj_data.get('type', 'PERSP')
         value = 1 if projType == 'ORTHO' else 0
         chanWrite.Integer(modo_item, modo_item.ChannelLookup('projType'), value)
-    # Focal Length
+    # Focal Length (mm)
     if 'lens' in obj_data:
         value = obj_data.get('lens', 50.0) / 1000.0
         chanWrite.Double(modo_item, modo_item.ChannelLookup('focalLen'), value)

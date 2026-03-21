@@ -51,33 +51,39 @@ def copy(clip, obj_data):
     # selection mark for mesh element
     mesh_svc = lx.service.Mesh()
     clip.mark_select = mesh_svc.ModeCompose (lx.symbol.sMARK_SELECT, None)
-
-    # store all selected mesh elements
-    selected = setup_mesh_elements(clip)
-    if not selected:
-        clip.selType = lx.symbol.iSEL_POLYGON
-
-    if len(clip.polygon_ids) == 0:
-        return False
-
-    data = {}
-
+    
     splines = []
-    for id in clip.polygon_ids:
-        p = clip.Polygon(id)
+    chanRead = clip.scene.Channels(None,0)
+    crvChan = clip.item.ChannelLookup('crvGroup')
+    crvValObj = chanRead.ValueObj(clip.item, crvChan)
+    valRef = lx.object.ValueReference(crvValObj)
+    curveGroup = lx.object.CurveGroup(valRef.GetObject())
+    for i in range(curveGroup.Count()):
+        curve = curveGroup.ByIndex(i)
+        attr = lx.object.Attributes(curve)
+        index = attr.Lookup('polygon')
+        if index < 0:
+            continue
+        polValObj = attr.Value(index, 0)
+        p = lx.object.Polygon(polValObj)
+        if clip.selected_only == True and clip.selected(p) == False:
+            continue
         ptype = p.Type()
         spline = {}
-        closed = is_closed_curve(clip, p)
-        spline['use_cyclic_u'] = closed
-        if ptype == lx.symbol.iPTYP_BEZIER:
+        closed = curve.IsClosed()
+        spline['use_cyclic_u'] = curve.IsClosed()
+        if ptype == lx.symbol.iPTYP_BEZIER or ptype == lx.symbol.iPTYP_CURVE:
             spline['type'] = 'BEZIER'
             spline['bezier_points'] = []
             coords = []
-            for i in range(p.VertexCount()):
-                v = clip.Point(p.VertexByIndex(i))
-                co = v.Pos()
-                coords.append(modo.Vector3(co))
-            n = p.VertexCount()
+            for j in range(curve.SplineCount()):
+                b0,b1,b2,b3 = curve.SplineByIndex(j)
+                coords.append(modo.Vector3(b0))
+                coords.append(modo.Vector3(b1))
+                coords.append(modo.Vector3(b2))
+                if j == (curve.SplineCount() - 1):
+                    coords.append(modo.Vector3(b3))
+            n = len(coords)
             for i in range(len(coords)):
                 if (i % 3) != 0:
                     continue
@@ -100,32 +106,6 @@ def copy(clip, obj_data):
                 points['radius'] = 1.0
                 spline['bezier_points'].append(points)
             splines.append(spline)
-        elif ptype == lx.symbol.iPTYP_CURVE:
-            spline['type'] = 'NURBS'
-            spline['points'] = []
-            coords = []
-            count = p.VertexCount() -3 if closed else p.VertexCount()
-            for i in range(count):
-                v = clip.Point(p.VertexByIndex(i))
-                co = v.Pos()
-                coords.append(modo.Vector3(co))
-            for i in range(0, len(coords)):
-                iP = (i - 1 + count) % count
-                iN = (i + 1 + count) % count
-                if closed == False and i == 0:
-                    co = coords[i]
-                elif closed == False and i == (count - 1):
-                    co = coords[i]
-                else:
-                    co = (coords[iP] + coords[i]*4.0 + coords[iN]) / 6.0
-                points = {}
-                points['co'] = (co[0], co[1], co[2], 1.0)
-                points['tilt'] = 0.0
-                points['radius'] = 1.0
-                spline['points'].append(points)
-            splines.append(spline)
-            spline['order_u'] = 4
-            spline['use_endpoint_u'] = False if closed else True
         else:
             spline['type'] = 'NURBS'
             spline['points'] = []
@@ -142,6 +122,7 @@ def copy(clip, obj_data):
             spline['order_u'] = 4
             spline['use_endpoint_u'] = False if closed else True
 
+    data = {}
 
     if len(splines) == 0:
         return False
@@ -279,74 +260,3 @@ def lookup_layer_index(item, layer_scan):
         if lx.object.Item (layer_scan.MeshItem (layer_index)) == item:
             return layer_index
     return 0
-
-def setup_mesh_elements(clip):
-    # store selected vertices
-    clip.vertex_indices = {}
-    clip.vertex_ids = []
-    index = 0
-    for i in range(clip.mesh.PointCount()):
-        v = clip.PointByIndex(i)
-        if clip.selected(v) or clip.selected_only == False:
-            clip.vertex_indices[i] = index
-            clip.vertex_ids.append(v.ID())
-            index += 1
-
-    # store selected edges
-    clip.edge_ids = []
-    for i in range(clip.mesh.EdgeCount()):
-        e = clip.EdgeByIndex(i)
-        id0, id1 = e.Endpoints()
-        if (clip.selected_point(id0) and clip.selected_point(id1)) or clip.selected_only == False:
-            clip.edge_ids.append(e.ID())
-
-    # store selected polygons
-    clip.polygon_ids = []
-    for i in range(clip.mesh.PolygonCount()):
-        p = clip.PolygonByIndex(i)
-        ptype = p.Type()
-        if ptype != lx.symbol.iPTYP_CURVE and \
-            ptype != lx.symbol.iPTYP_BEZIER and \
-            ptype != lx.symbol.iPTYP_BSPLINE:
-            continue
-        if clip.selected(p) or clip.selected_only == False:
-            clip.polygon_ids.append(p.ID())
-
-    if clip.selType == lx.symbol.iSEL_VERTEX:
-        return True if len(clip.vertex_ids) > 0 else False
-    elif clip.selType == lx.symbol.iSEL_EDGE:
-        return True if len(clip.edge_ids) > 0 else False
-    else:
-        return True if len(clip.polygon_ids) > 0 else False
-
-def is_closed_curve(clip, p):
-    ptype = p.Type()
-    if ptype == lx.symbol.iPTYP_CURVE:
-        if p.VertexCount() < 6:
-            return False
-        if p.FirstIsControlEndpoint() == False or p.LastIsControlEndpoint() == False:
-            return False
-        n = p.VertexCount()
-        v = clip.Point(p.VertexByIndex(0))
-        id0 = v.ID()
-        v = clip.Point(p.VertexByIndex(1))
-        id1 = v.ID()
-        v = clip.Point(p.VertexByIndex(2))
-        id2 = v.ID()
-        v = clip.Point(p.VertexByIndex(n-3))
-        jd0 = v.ID()
-        v = clip.Point(p.VertexByIndex(n-2))
-        jd1 = v.ID()
-        v = clip.Point(p.VertexByIndex(n-1))
-        jd2 = v.ID()
-        if id0 == jd0 and id1 == jd1 and id2 == jd2:
-            return True
-    else:
-        n = p.VertexCount()
-        v = clip.Point(p.VertexByIndex(0))
-        id0 = v.ID()
-        v = clip.Point(p.VertexByIndex(n-1))
-        id1 = v.ID()
-        if id0 == id1:
-            return True
-    return False
