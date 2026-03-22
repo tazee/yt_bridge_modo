@@ -512,6 +512,24 @@ class Clipboard:
             return True
         if lx.object.Item(item).PackageTest('ik.joint'):
             return True
+        try:
+            index = item.ChannelLookup('link')
+            if index >= 0:
+                link = self.scene.chanRead.Integer(item, index)
+                # Link (None/Line/Custom)
+                if link != 2:
+                    return False
+        except Exception:
+            pass
+        try:
+            index = item.ChannelLookup('FBX_LocatorType')
+            if index >= 0:
+                type = self.scene.chanRead.Integer(item, index)
+                # FBX LocatorType (None/Joint/Null/Markder)
+                if type == 1:
+                    return True
+        except Exception:
+            pass
         return False
     
     def is_joint_root(self, item):
