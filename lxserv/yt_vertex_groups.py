@@ -28,7 +28,7 @@ def copy(clip):
     for vmap_id in clip.vmap_weight_ids:
         vmap = clip.VMap(vmap_id)
         vg_data = {
-            'name': vmap.Name(),
+            'name': clip.vmap_name(vmap.Name()),
             'weights': []
         }
         for point_id in clip.vertex_ids:

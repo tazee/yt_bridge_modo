@@ -49,6 +49,7 @@ def copy(clip):
             'name': name,
             'base_color': diffCol
         }
+        mat_data['roughness'] = material.channel('rough').get()
         # extract texture data for the material
         textures = copy_textures(clip, material)
         if textures is not None:
@@ -66,7 +67,20 @@ def get_effect_name(clip, layer):
     effect = channel.get()
     if effect == 'diffColor':
         return 'base_color'
-    return None
+    elif effect == 'normal':
+        return 'normal'
+    elif effect == 'rough':
+        return 'roughness'
+    return effect
+
+def get_type_name(clip, type):
+    if type == 'base_color':
+        return 'diffColor'
+    elif type == 'normal':
+        return 'normal'
+    elif type == 'roughness':
+        return 'rough'
+    return type
 
 def get_imageMap_items(clip):
     return [item for item in clip.scene.items() if item.type == 'imageMap']
@@ -120,6 +134,7 @@ def copy_textures(clip, material):
                     filename = channel.get()
                     texture['image'] = filename
 
+            print(f"texture {texture}")
             if texture['uv_map'] is not None and texture['image'] is not None:
                 textures.append(texture)
     if len(textures) == 0:
@@ -140,6 +155,8 @@ def paste(clip, materials):
                 continue
         mat = clip.scene.addMaterial(name=mat_name)
         mat.channel('diffCol').set(col)
+        if 'roughness' in material:
+            mat.channel('rough').set(material.get('roughness', 0.4))
         mask = find_item_by_name(clip, name, 'mask')
         if mask is not None and clip.replace_material:
             clip.scene.removeItems(mask, children=True)
@@ -155,13 +172,19 @@ def find_item_by_name(clip, name, type):
         if material.name == name:
             return material
 
+def find_imageMap_by_name(clip, name, effect):
+    for layer in clip.scene.items('imageMap'):
+        if layer.name == name:
+            if layer.channel('effect').get() == effect:
+                return layer
+
 def find_material_item(clip, name):
     return find_item_by_name(clip, name, 'advancedMaterial')
 
 def paste_textures(clip, material, mask):
     base_dir = clip.data.get('metadata', {}).get('custom', {}).get('base_dir', None)
     for tex in material.get('textures', []):
-        effect = clip.get_type_name(tex.get('type', ''))
+        effect = get_type_name(clip, tex.get('type', ''))
         if not effect:
             continue
         img_path = tex.get('image')
@@ -173,12 +196,14 @@ def paste_textures(clip, material, mask):
             if os.path.exists(candidate):
                 img_path = candidate
         name = os.path.basename(img_path)
-        #print(f"image_path {img_path} name {name}")
-        layer = find_item_by_name(clip, name, 'imageMap')
+        layer = find_imageMap_by_name(clip, name, effect)
         if layer is None:
             layer = clip.scene.addItem('imageMap')
             layer.SetName(name)
-            layer.channel('effect').set(effect)
+            try:
+                layer.channel('effect').set(effect)
+            except Exception:
+                pass
             layer.setParent(mask, index=1)
         graph = layer.itemGraph(lx.symbol.sGRAPH_SHADELOC)
         item_image = None

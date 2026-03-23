@@ -111,6 +111,12 @@ def copy(clip, obj_data):
             parent_name = item.parent.name
             if clip.is_joint(item.parent):
                 bone_data['parent'] = parent_name
+        names = get_bone_weight(clip, item)
+        if names is not None:
+            bone_data['vertex_group'] = {}
+            bone_data['vertex_group']['object'] = names[0]
+            bone_data['vertex_group']['name'] = names[1]
+
         if bone_name in child_table:
             if len(child_table[bone_name]) == 1:
                 child_name = child_table[bone_name][0]
@@ -332,3 +338,22 @@ def setup_item(clip, obj_data):
         yt_xfrm.set_object_transform(clip, obj_data)
 
     return linked_index
+
+def get_bone_weight(clip, bone_item):
+    graph = bone_item.itemGraph(lx.symbol.sGRAPH_DEFORMERS)
+    for deformer in graph.forward():
+        if deformer.type != lx.symbol.sITYPE_GENINFLUENCE:
+            continue
+        if modo.Deformer(deformer).numMeshes > 0:
+            meshes = modo.Deformer(deformer).meshes
+            mesh_name = meshes[0].name
+        else:
+            return None
+        chanRead = clip.scene.chanRead
+        type = chanRead.Integer(deformer, deformer.ChannelLookup('type'))
+        name = chanRead.String(deformer, deformer.ChannelLookup('name'))
+        weight_name = clip.vmap_name(name)
+        # Type: Weight Map = 1
+        if type == 1:
+            return mesh_name, weight_name
+    return None

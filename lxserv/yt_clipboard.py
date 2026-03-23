@@ -548,4 +548,9 @@ class Clipboard:
             return self.indexed_items[index]
         else:
             return None
-    
+        
+    def vmap_name(self, name):
+        prefix = "__item_"
+        if name.startswith(prefix):
+            name = name[len(prefix):]
+        return name
