@@ -18,6 +18,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 '''
 
+from pydoc import cli
+
 import lx
 import lxu
 import modo
@@ -54,6 +56,7 @@ def copy(clip, obj_data):
     data['armature']['display_type'] = 'OCTAHEDRAL'
     data['armature']['use_mirror_x'] = False
     data['armature']['show_axes'] = False
+    data['armature']['show_in_front'] = True
 
     items = {}
     items[modo_item.name] = modo_item
@@ -62,17 +65,18 @@ def copy(clip, obj_data):
 
     # add root bone when the root item is root bone
     if clip.is_joint_root(clip.item):
-        bone = {}
-        bone['edit'] = {}
-        bone['edit']['head'] = [0.0, 0.0, 0.0]
-        bone['edit']['tail'] = [0.0, 0.0, 0.0]
-        bone['edit']['roll'] = 0.0
-        bone['edit']['use_connect'] = False
-        #bone['edit']['head_radius'] = chanRead.Value(modo_item, modo_item.ChannelLookup('isRadius')) * 10.0
-        #bone['edit']['tail_radius'] = bone['edit']['head_radius']
-        bones[modo_item.name] = bone
+        m4Inv.setIdentity()
+        obj_data['object_transform']['translation'] = [0.0, 0.0, 0.0]
+        obj_data['object_transform']['rotation_euler'] = [0.0, 0.0, 0.0, 'XYZ']
+        obj_data['object_transform']['rotation_quat'] = [1.0, 0.0, 0.0, 0.0]
+        obj_data['object_transform']['scale'] = [1.0, 1.0, 1.0]
+        item_list = modo_item.children(recursive=True, itemType=c.LOCATOR_TYPE)
+        children = [modo_item]
+        for item in item_list:
+            children.append(item)
+    else:
+        children = modo_item.children(recursive=True, itemType=c.LOCATOR_TYPE)
 
-    children = modo_item.children(recursive=True, itemType=c.LOCATOR_TYPE)
     for child in children:
         #locator = lx.object.Locator(child)
         #M = locator.WorldTransform4(chanRead)
@@ -101,6 +105,8 @@ def copy(clip, obj_data):
             child_table[parent.name] = []
         child_table[parent.name].append(bone_name)
 
+    mesh_name = None
+
     # add tail position
     for bone_name, bone_data in bones.items():
         if bone_name not in items:
@@ -113,9 +119,9 @@ def copy(clip, obj_data):
                 bone_data['parent'] = parent_name
         names = get_bone_weight(clip, item)
         if names is not None:
-            bone_data['vertex_group'] = {}
-            bone_data['vertex_group']['object'] = names[0]
-            bone_data['vertex_group']['name'] = names[1]
+            bone_data['vertex_group'] = names[1]
+            if mesh_name is None:
+                mesh_name = names[0]
 
         if bone_name in child_table:
             if len(child_table[bone_name]) == 1:
@@ -138,15 +144,17 @@ def copy(clip, obj_data):
                 child_name = child_table[bone_name][n-1]
                 child_data = bones[child_name]
                 child_edit = child_data.get('edit', {})
+                child_edit['use_connect'] = True
                 edit['tail'] = child_edit.get('head', [0.0, 0.0, 0.0])
             #print(f"bone_name {bone_name} tail {edit['tail']}")
-
-
 
     # remove tail bones
     for bone_name, item in items.items():
         if bone_is_tail(bones, bone_name):
             del bones[bone_name]
+
+    if mesh_name is not None:
+        data['mesh'] = mesh_name
 
     data['bones'] = bones
     obj_data['type'] = 'ARMATURE'
@@ -356,4 +364,52 @@ def get_bone_weight(clip, bone_item):
         # Type: Weight Map = 1
         if type == 1:
             return mesh_name, weight_name
+    return None
+
+def setup_deformers(clip):
+    print(f"setup_deformers {len(clip.data.get('objects', []))}")
+    for obj_data in clip.data.get('objects', []):
+        type = obj_data.get('type', '')
+        if type != 'ARMATURE':
+            continue
+        data = obj_data.get('armature', {})
+        if 'mesh' not in data:
+            continue
+        mesh_name = data['mesh']
+        mesh_item = clip.lookup_item(mesh_name, lx.symbol.sITYPE_MESH, source_only=False)
+        print(f"setup_deformers {mesh_name} {mesh_item}")
+        if mesh_item is None:
+            continue
+        graph = mesh_item.itemGraph(lx.symbol.sGRAPH_DEFORMERS)
+        bones = data.get('bones', {})
+        chanWrite = clip.scene.chanWrite
+        print(f"-- bones {len(bones)}")
+        for bone_name, bone_data in bones.items():
+            bone_item = clip.lookup_item(bone_name, lx.symbol.sITYPE_LOCATOR, source_only=False)
+            print(f"  bone [{bone_name}] bone_item {bone_item}")
+            if bone_item is None:
+                continue
+            vertex_group = bone_data.get('vertex_group', bone_name)
+            weight_name = clip.vmap_name(vertex_group)
+            geninf = find_influcence(clip, bone_item, mesh_item)
+            print(f"  weight_name [{weight_name}] geninf {geninf}")
+            if geninf is None:
+                geninf = clip.scene.addItem(lx.symbol.sITYPE_GENINFLUENCE)
+                graph.AddLink(geninf, mesh_item)
+                graph.AddLink(bone_item, geninf)
+            chanWrite.Integer(geninf, geninf.ChannelLookup('type'), 1)
+            chanWrite.String(geninf, geninf.ChannelLookup('name'), weight_name)
+
+# find existing influence deformer linking the given bone and mesh
+def find_influcence(clip, bone_item, mesh_item):
+    graph = bone_item.itemGraph(lx.symbol.sGRAPH_DEFORMERS)
+    for geninf in graph.forward():
+        if geninf.type != lx.symbol.sITYPE_GENINFLUENCE:
+            continue
+        graphI = geninf.itemGraph(lx.symbol.sGRAPH_DEFORMERS)
+        for item in graphI.forward():
+            if item.type != lx.symbol.sITYPE_MESH:
+                continue
+            if item == mesh_item:
+                return geninf
     return None

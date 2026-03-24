@@ -81,6 +81,8 @@ class BridgePersistData(object):
         self.pull_material_val = 0
         self.pull_transform = None
         self.pull_transform_val = 1
+        self.pull_skeleton_deformer = None
+        self.pull_skeleton_deformer_val = 1
 
     def get_format(self):
         try:
@@ -192,6 +194,16 @@ class BridgePersistData(object):
         self.pull_transform.Append()
         self.pull_transform_val.SetInt(0, pull_transform)
 
+    def get_pull_skeleton_deformer(self):
+        try:
+            return self.pull_skeleton_deformer_val.GetInt(0)
+        except:
+            return 0
+
+    def set_pull_skeleton_deformer(self, pull_skeleton_deformer):
+        self.pull_skeleton_deformer.Append()
+        self.pull_skeleton_deformer_val.SetInt(0, pull_skeleton_deformer)
+
 
 persist_data = None
 
@@ -260,6 +272,11 @@ class VisBridgeSettings(lxifc.Visitor):
         persist_data.pull_transform = persist_svc.End ()
         persist_data.pull_transform_val = lx.object.Attributes (persist_data.pull_transform)
 
+        persist_svc.Start ("pull_skeleton_deformer", lx.symbol.i_PERSIST_ATOM)
+        persist_svc.AddValue (lx.symbol.sTYPE_BOOLEAN)
+        persist_data.pull_skeleton_deformer = persist_svc.End ()
+        persist_data.pull_skeleton_deformer_val = lx.object.Attributes (persist_data.pull_skeleton_deformer)
+
         return lx.symbol.e_OK
 
 def persist_setup():
@@ -299,6 +316,8 @@ class CmdBridgeSettings(lxu.command.BasicCommand):
         self.basic_SetFlags(9, lx.symbol.fCMDARG_QUERY | lx.symbol.fCMDARG_OPTIONAL)
         self.dyna_Add('pull_transform', lx.symbol.sTYPE_BOOLEAN)
         self.basic_SetFlags(10, lx.symbol.fCMDARG_QUERY | lx.symbol.fCMDARG_OPTIONAL)
+        self.dyna_Add('pull_skeleton_deformer', lx.symbol.sTYPE_BOOLEAN)
+        self.basic_SetFlags(11, lx.symbol.fCMDARG_QUERY | lx.symbol.fCMDARG_OPTIONAL)
 
     def arg_UIHints(self, index, hints):
         if index == 0:
@@ -323,6 +342,8 @@ class CmdBridgeSettings(lxu.command.BasicCommand):
             hints.Label("Replace Material")
         elif index == 10:
             hints.Label("Replace Transform")
+        elif index == 11:
+            hints.Label("Setup Skeleton Deformers")
 
 
     def arg_UIValueHints(self, index):
@@ -357,6 +378,8 @@ class CmdBridgeSettings(lxu.command.BasicCommand):
             persist_data.set_pull_material(self.dyna_Int(9))
         if self.dyna_IsSet(10):
             persist_data.set_pull_transform(self.dyna_Int(10))
+        if self.dyna_IsSet(11):
+            persist_data.set_pull_skeleton_deformer(self.dyna_Int(11))
 
     def cmd_Query(self,index,vaQuery):
         lx.out("YT-Bridge Settings: querying index %d" % index)
@@ -384,6 +407,8 @@ class CmdBridgeSettings(lxu.command.BasicCommand):
             va.AddInt(persist_data.get_pull_material())
         elif index == 10:
             va.AddInt(persist_data.get_pull_transform())
+        elif index == 11:
+            va.AddInt(persist_data.get_pull_skeleton_deformer())
         return lx.result.OK
 
 # bless the command to register it as a first class server (plugin)

@@ -26,6 +26,7 @@ from datetime import datetime
 
 import yt_item
 import yt_file
+import yt_item_skeleton
 
 # Clipboard Class。
 class Clipboard:
@@ -68,6 +69,7 @@ class Clipboard:
         self.selected_only = False
         self.scene = modo.Scene()
         self.source_items = [item for item in self.scene.items()]
+        self.setup_skeleton_deformer = True
     
     def clear(self):
         self.materials.clear()
@@ -135,6 +137,9 @@ class Clipboard:
 
         if self.import_transform:
             yt_item.paste_parents(self)
+
+        if self.setup_skeleton_deformer and 'ARMATURE' in self.import_types:
+            yt_item_skeleton.setup_deformers(self)
 
     # Read scene from clipboard file
     def read(self, format='BINARY', filename=None):
@@ -455,11 +460,17 @@ class Clipboard:
         return False
 
     # Lookup object in the current scene based on the clipboard data
-    def lookup_item(self, name, type):
-        for item in self.source_items:
-            if item.name == name and item.type == type:
-                return item
-        return None
+    def lookup_item(self, name, type, source_only=True):
+        if source_only:
+            for item in self.source_items:
+                if item.name == name and item.type == type:
+                    return item
+                return None
+        else:
+            for item in self.scene.items():
+                if item.name == name and item.type == type:
+                    return item
+            return None
 
     # check if the polygon has bridge edge to connect between outer and an inner loop
     def is_keyhole(self, p):
@@ -552,5 +563,8 @@ class Clipboard:
     def vmap_name(self, name):
         prefix = "__item_"
         if name.startswith(prefix):
-            name = name[len(prefix):]
+            ident = name[len(prefix):]
+            for item in self.items:
+                if item.id == ident:
+                    return item.name
         return name
