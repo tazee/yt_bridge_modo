@@ -367,7 +367,11 @@ def get_bone_weight(clip, bone_item):
     return None
 
 def setup_deformers(clip):
-    print(f"setup_deformers {len(clip.data.get('objects', []))}")
+    setup_mode = lx.object.Scene(clip.scene).SetupMode()
+    if setup_mode == False:
+        lx.eval("anim.setup on")
+
+    print(f"setup_deformers setup {setup_mode}")
     for obj_data in clip.data.get('objects', []):
         type = obj_data.get('type', '')
         if type != 'ARMATURE':
@@ -383,22 +387,22 @@ def setup_deformers(clip):
         graph = mesh_item.itemGraph(lx.symbol.sGRAPH_DEFORMERS)
         bones = data.get('bones', {})
         chanWrite = clip.scene.chanWrite
-        print(f"-- bones {len(bones)}")
         for bone_name, bone_data in bones.items():
             bone_item = clip.lookup_item(bone_name, lx.symbol.sITYPE_LOCATOR, source_only=False)
-            print(f"  bone [{bone_name}] bone_item {bone_item}")
             if bone_item is None:
                 continue
             vertex_group = bone_data.get('vertex_group', bone_name)
             weight_name = clip.vmap_name(vertex_group)
             geninf = find_influcence(clip, bone_item, mesh_item)
-            print(f"  weight_name [{weight_name}] geninf {geninf}")
             if geninf is None:
                 geninf = clip.scene.addItem(lx.symbol.sITYPE_GENINFLUENCE)
                 graph.AddLink(geninf, mesh_item)
                 graph.AddLink(bone_item, geninf)
             chanWrite.Integer(geninf, geninf.ChannelLookup('type'), 1)
             chanWrite.String(geninf, geninf.ChannelLookup('name'), weight_name)
+
+    if setup_mode == False:
+        lx.eval("anim.setup off")
 
 # find existing influence deformer linking the given bone and mesh
 def find_influcence(clip, bone_item, mesh_item):

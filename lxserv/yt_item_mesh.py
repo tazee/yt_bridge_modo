@@ -275,7 +275,10 @@ def setup_item(clip, obj_data):
     clip.source_item = clip.lookup_item(name, lx.symbol.sITYPE_MESH)
 
     inst_item = clip.get_indexed_item(linked_index)
-    print(f"setup_item: {name} new_obj {clip.new_obj} dup_obj {clip.dup_obj} source_item {clip.source_item} inst_item {inst_item}")
+    #print(f"setup_item: {name} new_obj {clip.new_obj} dup_obj {clip.dup_obj} source_item {clip.source_item} inst_item {inst_item}")
+    print(f"setup_item: {name} type {lx.symbol.sITYPE_MESH} source_item {clip.source_item}")
+    for item in clip.source_items:
+        print(f"source item: {item.name} type {item.type}")
     if clip.new_obj == True or clip.source_item is None or inst_item is not None:
         if inst_item is not None:
             clip.item = clip.scene.duplicateItem(inst_item, instance=True)

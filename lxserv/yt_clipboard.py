@@ -68,8 +68,11 @@ class Clipboard:
         self.error = None
         self.selected_only = False
         self.scene = modo.Scene()
-        self.source_items = [item for item in self.scene.items()]
-        self.setup_skeleton_deformer = True
+        self.source_items = []
+        for item in self.scene.items():
+            if self.itemTypeTest(item, lx.symbol.sITYPE_LOCATOR):
+                self.source_items.append(item)
+        self.setup_skeleton_deformer = False
     
     def clear(self):
         self.materials.clear()
@@ -465,12 +468,11 @@ class Clipboard:
             for item in self.source_items:
                 if item.name == name and item.type == type:
                     return item
-                return None
         else:
             for item in self.scene.items():
                 if item.name == name and item.type == type:
                     return item
-            return None
+        return None
 
     # check if the polygon has bridge edge to connect between outer and an inner loop
     def is_keyhole(self, p):
