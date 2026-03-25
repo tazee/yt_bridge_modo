@@ -19,6 +19,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 '''
 
 import lx
+import math
 
 # Copy Modo item into clipboard
 def copy(clip):
@@ -50,7 +51,8 @@ def copy(clip):
             e = clip.EdgeByIndex(i)
             if e.MapEvaluate(id_subdiv, storageBuffer) == True:
                 w = storageBuffer.get()
-                crease_edges[i] = w[0]
+                # Blender's edge crease = sqrt (w) (See Blender's FBX importer)
+                crease_edges[i] = math.sqrt(w[0])
     # uv seam edges
     seam_edges = [False] * clip.mesh.EdgeCount()
     if id_seam is not None:
@@ -99,7 +101,8 @@ def paste(clip, edges):
                 continue
             weight = edge.get('attributes', {}).get('crease_edge', 0.0)
             if weight > 0.0:
-                clip.setSubdivWeight(vmap, e, weight)
+                # Blender's edge crease = sqrt (w) (See Blender's FBX importer)
+                clip.setSubdivWeight(vmap, e, weight * weight)
     # UV Seam map
     vmap = clip.lookupMap(lx.symbol.i_VMAP_SEAM, "_Seam")
     for edge in edges:

@@ -37,6 +37,7 @@ import yt_colors
 import yt_selection_sets
 import yt_xfrm
 import yt_normals
+import yt_subdivision
 
 # Copy Modo item into clipboard
 def copy(clip, obj_data):
@@ -140,6 +141,11 @@ def copy(clip, obj_data):
     if normals:
         data['normals'] = normals
 
+    # export subdivision surface attributes
+    subdivision = yt_subdivision.copy(clip)
+    if subdivision:
+        data['subdivision'] = subdivision
+
     obj_data['type'] = 'MESH'
     obj_data['mesh'] = data
     return True
@@ -168,6 +174,7 @@ def paste(clip, obj_data):
     selection_sets = mesh_data.get('selection_sets', [])
     freestyle_faces = mesh_data.get('freestyle_faces', [])
     normals = mesh_data.get('normals', [])
+    subdivision = mesh_data.get('subdivision', [])
 
     layer_svc = lx.service.Layer()
     scan1 = layer_svc.ScanAllocate(lx.symbol.f_LAYERSCAN_EDIT | lx.symbol.f_LAYERSCAN_ACTIVE)
@@ -199,7 +206,8 @@ def paste(clip, obj_data):
 
     # paste polygons data to geometry
     if polygons:
-        yt_polygons.paste(clip, polygons, materials)
+        itype = lx.symbol.iPTYP_FACE if subdivision is None else lx.symbol.iPTYP_PSUB
+        yt_polygons.paste(clip, polygons, materials, itype)
 
     # paste materials data to geometry
     if materials:
@@ -234,6 +242,10 @@ def paste(clip, obj_data):
     scan1.SetMeshChange(layer_index, lx.symbol.f_MESHEDIT_GEOMETRY)
     scan1.Apply()
     scan1 = None
+
+    # paste subdivision data to geometry
+    if subdivision:
+        yt_subdivision.paste(clip, subdivision)
 
     # Apply edge vertex map values using layer scan since MeshGetPolyEdge 
     # was crashed at Endpoints method

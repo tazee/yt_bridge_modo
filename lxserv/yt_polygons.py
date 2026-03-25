@@ -55,7 +55,7 @@ def copy(clip):
     return polygons
 
 # Paste object data of clipboard to Modo object
-def paste(clip, polygons, materials):
+def paste(clip, polygons, materials, itype):
     rev = clip.reverse_face_winding()
     count = 0
     clip.polygon_ids = []
@@ -64,7 +64,7 @@ def paste(clip, polygons, materials):
         if rev:
             vert_indices.reverse()
         face_verts = [clip.vertex_ids[i] for i in vert_indices]
-        p = clip.newPolygon(face_verts)
+        p = clip.newPolygon(face_verts, itype=itype)
         attributes = poly.get('attributes', {})
         if 'material_index' in attributes:
             try:
