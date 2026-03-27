@@ -133,6 +133,13 @@ def copy_textures(clip, material):
                         continue
                     filename = channel.get()
                     texture['image'] = filename
+                    channel = it.channel("colorspace")
+                    print(f"colorspace channel {channel}")
+                    if channel is None:
+                        continue
+                    colorspace = convert_colorspace_from(channel.get())
+                    if colorspace is not None:
+                        texture['colorspace'] = colorspace
 
             print(f"texture {texture}")
             if texture['uv_map'] is not None and texture['image'] is not None:
@@ -191,6 +198,7 @@ def paste_textures(clip, material, mask):
         uv_map_name = tex.get('uv_map') or ''
         if not img_path:
             continue
+        colorspace = convert_colorspace_to(tex.get('colorspace'))
         if base_dir and not os.path.isabs(img_path):
             candidate = os.path.join(base_dir, img_path)
             if os.path.exists(candidate):
@@ -222,9 +230,32 @@ def paste_textures(clip, material, mask):
             item = clip.scene.addItem('videoStill')
             graph.AddLink(layer, item)
             item.channel('filename').set(img_path)
+            if colorspace:
+                item.channel('colorspace').set(colorspace)
         if item_txtrLocator is None:
             item = clip.scene.addItem('txtrLocator')
             graph.AddLink(layer, item)
             item.channel('projType').set('uv')
             if uv_map_name:
                 item.channel('uvMap').set(uv_map_name)
+
+def convert_colorspace_from(colorspace):
+    if colorspace is None:
+        return None
+    print(f"convert_colorspace_from {colorspace}")
+    if 'sRGB' in colorspace:
+        return 'sRGB'
+    elif '(none)' in colorspace:
+        return 'Non-Color'
+    else:
+        return 'Non-Color'
+
+def convert_colorspace_to(colorspace):
+    if colorspace is None:
+        return None
+    if 'sRGB' in colorspace:
+        return 'nuke-default:sRGB'
+    elif 'Non-Color' in colorspace:
+        return '(none)'
+    else:
+        return '(none)'

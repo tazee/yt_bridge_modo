@@ -455,7 +455,10 @@ class Clipboard:
     # test if item type or superType is equal to test
     def itemTypeTest(self, modo_item, test):
         scene_svc = lx.service.Scene()
-        type_id = scene_svc.ItemTypeLookup(modo_item.type)
+        try:
+            type_id = scene_svc.ItemTypeLookup(modo_item.type)
+        except Exception:
+            return False
         while type_id:
             if test == scene_svc.ItemTypeName(type_id):
                 return True
