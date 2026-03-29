@@ -73,6 +73,9 @@ class Clipboard:
             if self.itemTypeTest(item, lx.symbol.sITYPE_LOCATOR):
                 self.source_items.append(item)
         self.setup_skeleton_deformer = False
+        self.import_animation = False
+        self.export_animation = False
+        self.bake_keyframes = True
     
     def clear(self):
         self.materials.clear()
@@ -103,6 +106,7 @@ class Clipboard:
         if items is not None:
             self.items = [item for item in items]
 
+        print(f"copy: from items list {len(self.items)} animation {self.export_animation} bake_keyframes {self.bake_keyframes}")
         items = []
         for item in self.items:
             obj_data = yt_item.copy(self, item)

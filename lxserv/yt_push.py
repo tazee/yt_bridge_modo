@@ -68,6 +68,9 @@ class BridgePush(lxu.command.BasicCommand):
         if push_objects == 'SELECTED_FACES':
             clip.selected_only = True
 
+        clip.export_animation = lx.eval("yt_bridge.settings push_animation:?")
+        clip.bake_keyframes = lx.eval("yt_bridge.settings push_bake_keyframes:?")
+
         clip.copy(items)
         clip.write(format=format)
         lx.out(f"YT-Bridge: Push scene to temporary file {clip.filename}")

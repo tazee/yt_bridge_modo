@@ -29,6 +29,7 @@ import yt_item_camera
 import yt_item_light
 import yt_item_locator
 import yt_item_skeleton
+import yt_animation
 
 # Copy Modo item into clipboard
 def copy(clip, item):
@@ -105,6 +106,9 @@ def copy(clip, item):
     if obj_data['type'] == '':
         obj_data['type'] = 'EMPTY'
 
+    if clip.export_animation:
+        yt_animation.copy(clip, obj_data)
+
     return obj_data
 
 # Paste object data of clipboard to Modo object
@@ -126,6 +130,9 @@ def paste(clip, obj_data):
         yt_item_locator.paste(clip, obj_data)
     elif type == 'ARMATURE':
         yt_item_skeleton.paste(clip, obj_data)
+
+    if clip.import_animation:
+        yt_animation.paste(clip, obj_data)
 
 # Set parent index of object
 def copy_parents(clip):

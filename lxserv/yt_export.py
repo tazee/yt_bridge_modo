@@ -78,6 +78,9 @@ class BridgeExport(lxu.command.BasicCommand):
         if push_objects == 'SELECTED_FACES':
             clip.selected_only = True
 
+        clip.export_animation = lx.eval("yt_bridge.settings push_animation:?")
+        clip.bake_keyframes = lx.eval("yt_bridge.settings push_bake_keyframes:?")
+
         clip.copy(items)
         clip.write(format=format, filename=outpath)
         lx.out(f"YT-Bridge: Export scene to clipboard file {clip.filename}")

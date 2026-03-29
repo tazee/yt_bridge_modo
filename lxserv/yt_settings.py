@@ -63,6 +63,10 @@ class BridgePersistData(object):
         self.format_val = 'TEXT'
         self.push_objects = None
         self.push_objects_val = 'ALL'
+        self.push_animation = None
+        self.push_animation_val = 0
+        self.push_bake_keyframes = None
+        self.push_bake_keyframes_val = 1
         self.pull_as = None
         self.pull_as_val = 'NEW_OBJECTS'
         self.pull_mesh = None
@@ -83,6 +87,8 @@ class BridgePersistData(object):
         self.pull_transform_val = 1
         self.pull_skeleton_deformer = None
         self.pull_skeleton_deformer_val = 1
+        self.pull_animation = None
+        self.pull_animation_val = 0
 
     def get_format(self):
         try:
@@ -103,6 +109,26 @@ class BridgePersistData(object):
     def set_push_objects(self, push_objects):
         self.push_objects.Append()
         self.push_objects_val.SetString(0, push_objects)
+
+    def get_push_animation(self):
+        try:
+            return self.push_animation_val.GetInt(0)
+        except:
+            return 0
+
+    def set_push_animation(self, push_animation):
+        self.push_animation.Append()
+        self.push_animation_val.SetInt(0, push_animation)
+
+    def get_push_bake_keyframes(self):
+        try:
+            return self.push_bake_keyframes_val.GetInt(0)
+        except:
+            return 1
+
+    def set_push_bake_keyframes(self, push_bake_keyframes):
+        self.push_bake_keyframes.Append()
+        self.push_bake_keyframes_val.SetInt(0, push_bake_keyframes)
 
     def get_pull_as(self):
         try:
@@ -204,6 +230,17 @@ class BridgePersistData(object):
         self.pull_skeleton_deformer.Append()
         self.pull_skeleton_deformer_val.SetInt(0, pull_skeleton_deformer)
 
+    def get_pull_animation(self):
+        try:
+            return self.pull_animation_val.GetInt(0)
+        except:
+            return 0
+
+    def set_pull_animation(self, pull_animation):
+        self.pull_animation.Append()
+        self.pull_animation_val.SetInt(0, pull_animation)
+
+
 
 persist_data = None
 
@@ -226,6 +263,16 @@ class VisBridgeSettings(lxifc.Visitor):
         persist_svc.AddValue(lx.symbol.sTYPE_STRING)
         persist_data.push_objects = persist_svc.End()
         persist_data.push_objects_val = lx.object.Attributes(persist_data.push_objects)
+
+        persist_svc.Start ("push_animation", lx.symbol.i_PERSIST_ATOM)
+        persist_svc.AddValue (lx.symbol.sTYPE_BOOLEAN)
+        persist_data.push_animation = persist_svc.End ()
+        persist_data.push_animation_val = lx.object.Attributes (persist_data.push_animation)
+
+        persist_svc.Start ("push_bake_keyframes", lx.symbol.i_PERSIST_ATOM)
+        persist_svc.AddValue (lx.symbol.sTYPE_BOOLEAN)
+        persist_data.push_bake_keyframes = persist_svc.End ()
+        persist_data.push_bake_keyframes_val = lx.object.Attributes (persist_data.push_bake_keyframes)
 
         persist_svc.Start("pull_as", lx.symbol.i_PERSIST_ATOM)
         persist_svc.AddValue(lx.symbol.sTYPE_STRING)
@@ -277,6 +324,11 @@ class VisBridgeSettings(lxifc.Visitor):
         persist_data.pull_skeleton_deformer = persist_svc.End ()
         persist_data.pull_skeleton_deformer_val = lx.object.Attributes (persist_data.pull_skeleton_deformer)
 
+        persist_svc.Start ("pull_animation", lx.symbol.i_PERSIST_ATOM)
+        persist_svc.AddValue (lx.symbol.sTYPE_BOOLEAN)
+        persist_data.pull_animation = persist_svc.End ()
+        persist_data.pull_animation_val = lx.object.Attributes (persist_data.pull_animation)
+
         return lx.symbol.e_OK
 
 def persist_setup():
@@ -298,26 +350,32 @@ class CmdBridgeSettings(lxu.command.BasicCommand):
         self.basic_SetFlags(0, lx.symbol.fCMDARG_QUERY | lx.symbol.fCMDARG_OPTIONAL)
         self.dyna_Add('push_objects', lx.symbol.sTYPE_STRING)
         self.basic_SetFlags(1, lx.symbol.fCMDARG_QUERY | lx.symbol.fCMDARG_OPTIONAL)
-        self.dyna_Add('pull_as', lx.symbol.sTYPE_STRING)
+        self.dyna_Add('push_animation', lx.symbol.sTYPE_BOOLEAN)
         self.basic_SetFlags(2, lx.symbol.fCMDARG_QUERY | lx.symbol.fCMDARG_OPTIONAL)
-        self.dyna_Add('pull_mesh', lx.symbol.sTYPE_BOOLEAN)
+        self.dyna_Add('push_bake_keyframes', lx.symbol.sTYPE_BOOLEAN)
         self.basic_SetFlags(3, lx.symbol.fCMDARG_QUERY | lx.symbol.fCMDARG_OPTIONAL)
-        self.dyna_Add('pull_curve', lx.symbol.sTYPE_BOOLEAN)
+        self.dyna_Add('pull_as', lx.symbol.sTYPE_STRING)
         self.basic_SetFlags(4, lx.symbol.fCMDARG_QUERY | lx.symbol.fCMDARG_OPTIONAL)
-        self.dyna_Add('pull_light', lx.symbol.sTYPE_BOOLEAN)
+        self.dyna_Add('pull_mesh', lx.symbol.sTYPE_BOOLEAN)
         self.basic_SetFlags(5, lx.symbol.fCMDARG_QUERY | lx.symbol.fCMDARG_OPTIONAL)
-        self.dyna_Add('pull_camera', lx.symbol.sTYPE_BOOLEAN)
+        self.dyna_Add('pull_curve', lx.symbol.sTYPE_BOOLEAN)
         self.basic_SetFlags(6, lx.symbol.fCMDARG_QUERY | lx.symbol.fCMDARG_OPTIONAL)
-        self.dyna_Add('pull_armature', lx.symbol.sTYPE_BOOLEAN)
+        self.dyna_Add('pull_light', lx.symbol.sTYPE_BOOLEAN)
         self.basic_SetFlags(7, lx.symbol.fCMDARG_QUERY | lx.symbol.fCMDARG_OPTIONAL)
-        self.dyna_Add('pull_empty', lx.symbol.sTYPE_BOOLEAN)
+        self.dyna_Add('pull_camera', lx.symbol.sTYPE_BOOLEAN)
         self.basic_SetFlags(8, lx.symbol.fCMDARG_QUERY | lx.symbol.fCMDARG_OPTIONAL)
-        self.dyna_Add('pull_material', lx.symbol.sTYPE_BOOLEAN)
+        self.dyna_Add('pull_armature', lx.symbol.sTYPE_BOOLEAN)
         self.basic_SetFlags(9, lx.symbol.fCMDARG_QUERY | lx.symbol.fCMDARG_OPTIONAL)
-        self.dyna_Add('pull_transform', lx.symbol.sTYPE_BOOLEAN)
+        self.dyna_Add('pull_empty', lx.symbol.sTYPE_BOOLEAN)
         self.basic_SetFlags(10, lx.symbol.fCMDARG_QUERY | lx.symbol.fCMDARG_OPTIONAL)
-        self.dyna_Add('pull_skeleton_deformer', lx.symbol.sTYPE_BOOLEAN)
+        self.dyna_Add('pull_material', lx.symbol.sTYPE_BOOLEAN)
         self.basic_SetFlags(11, lx.symbol.fCMDARG_QUERY | lx.symbol.fCMDARG_OPTIONAL)
+        self.dyna_Add('pull_transform', lx.symbol.sTYPE_BOOLEAN)
+        self.basic_SetFlags(12, lx.symbol.fCMDARG_QUERY | lx.symbol.fCMDARG_OPTIONAL)
+        self.dyna_Add('pull_skeleton_deformer', lx.symbol.sTYPE_BOOLEAN)
+        self.basic_SetFlags(13, lx.symbol.fCMDARG_QUERY | lx.symbol.fCMDARG_OPTIONAL)
+        self.dyna_Add('pull_animation', lx.symbol.sTYPE_BOOLEAN)
+        self.basic_SetFlags(14, lx.symbol.fCMDARG_QUERY | lx.symbol.fCMDARG_OPTIONAL)
 
     def arg_UIHints(self, index, hints):
         if index == 0:
@@ -325,25 +383,31 @@ class CmdBridgeSettings(lxu.command.BasicCommand):
         elif index == 1:
             hints.Label("Push Objects")
         elif index == 2:
-            hints.Label("Pull As")
+            hints.Label("Export Animation")
         elif index == 3:
-            hints.Label("Mesh")
+            hints.Label("Bake Keyframes")
         elif index == 4:
-            hints.Label("Curve")
+            hints.Label("Pull As")
         elif index == 5:
-            hints.Label("Light")
+            hints.Label("Mesh")
         elif index == 6:
-            hints.Label("Camera")
+            hints.Label("Curve")
         elif index == 7:
-            hints.Label("Skeleton")
+            hints.Label("Light")
         elif index == 8:
-            hints.Label("Empty")
+            hints.Label("Camera")
         elif index == 9:
-            hints.Label("Replace Material")
+            hints.Label("Skeleton")
         elif index == 10:
-            hints.Label("Replace Transform")
+            hints.Label("Empty")
         elif index == 11:
+            hints.Label("Replace Materials")
+        elif index == 12:
+            hints.Label("Replace Transforms")
+        elif index == 13:
             hints.Label("Setup Skeleton Deformers")
+        elif index == 14:
+            hints.Label("Import Animation")
 
 
     def arg_UIValueHints(self, index):
@@ -351,7 +415,7 @@ class CmdBridgeSettings(lxu.command.BasicCommand):
             return FormatPopup(format)
         elif index == 1:
             return FormatPopup(push_objects)
-        elif index == 2:
+        elif index == 4:
             return FormatPopup(pull_as)
 
     def basic_Execute(self, msg, flags):
@@ -361,25 +425,31 @@ class CmdBridgeSettings(lxu.command.BasicCommand):
         if self.dyna_IsSet(1):
             persist_data.set_push_objects(self.dyna_String(1))
         if self.dyna_IsSet(2):
-            persist_data.set_pull_as(self.dyna_String(2))
+            persist_data.set_push_animation(self.dyna_Int(2))
         if self.dyna_IsSet(3):
-            persist_data.set_pull_mesh(self.dyna_Int(3))
+            persist_data.set_push_bake_keyframes(self.dyna_Int(3))
         if self.dyna_IsSet(4):
-            persist_data.set_pull_curve(self.dyna_Int(4))
+            persist_data.set_pull_as(self.dyna_String(4))
         if self.dyna_IsSet(5):
-            persist_data.set_pull_light(self.dyna_Int(5))
+            persist_data.set_pull_mesh(self.dyna_Int(5))
         if self.dyna_IsSet(6):
-            persist_data.set_pull_camera(self.dyna_Int(6))
+            persist_data.set_pull_curve(self.dyna_Int(6))
         if self.dyna_IsSet(7):
-            persist_data.set_pull_armature(self.dyna_Int(7))
+            persist_data.set_pull_light(self.dyna_Int(7))
         if self.dyna_IsSet(8):
-            persist_data.set_pull_empty(self.dyna_Int(8))
+            persist_data.set_pull_camera(self.dyna_Int(8))
         if self.dyna_IsSet(9):
-            persist_data.set_pull_material(self.dyna_Int(9))
+            persist_data.set_pull_armature(self.dyna_Int(9))
         if self.dyna_IsSet(10):
-            persist_data.set_pull_transform(self.dyna_Int(10))
+            persist_data.set_pull_empty(self.dyna_Int(10))
         if self.dyna_IsSet(11):
-            persist_data.set_pull_skeleton_deformer(self.dyna_Int(11))
+            persist_data.set_pull_material(self.dyna_Int(11))
+        if self.dyna_IsSet(12):
+            persist_data.set_pull_transform(self.dyna_Int(12))
+        if self.dyna_IsSet(13):
+            persist_data.set_pull_skeleton_deformer(self.dyna_Int(13))
+        if self.dyna_IsSet(14):
+            persist_data.set_pull_animation(self.dyna_Int(14))
 
     def cmd_Query(self,index,vaQuery):
         lx.out("YT-Bridge Settings: querying index %d" % index)
@@ -387,28 +457,34 @@ class CmdBridgeSettings(lxu.command.BasicCommand):
         va.set(vaQuery)
         if index == 0:
             va.AddString(persist_data.get_format())
-        if index == 1:
+        elif index == 1:
             va.AddString(persist_data.get_push_objects())
-        if index == 2:
-            va.AddString(persist_data.get_pull_as())
+        elif index == 2:
+            va.AddInt(persist_data.get_push_animation())
         elif index == 3:
-            va.AddInt(persist_data.get_pull_mesh())
+            va.AddInt(persist_data.get_push_bake_keyframes())
         elif index == 4:
-            va.AddInt(persist_data.get_pull_curve())
+            va.AddString(persist_data.get_pull_as())
         elif index == 5:
-            va.AddInt(persist_data.get_pull_light())
+            va.AddInt(persist_data.get_pull_mesh())
         elif index == 6:
-            va.AddInt(persist_data.get_pull_camera())
+            va.AddInt(persist_data.get_pull_curve())
         elif index == 7:
-            va.AddInt(persist_data.get_pull_armature())
+            va.AddInt(persist_data.get_pull_light())
         elif index == 8:
-            va.AddInt(persist_data.get_pull_empty())
+            va.AddInt(persist_data.get_pull_camera())
         elif index == 9:
-            va.AddInt(persist_data.get_pull_material())
+            va.AddInt(persist_data.get_pull_armature())
         elif index == 10:
-            va.AddInt(persist_data.get_pull_transform())
+            va.AddInt(persist_data.get_pull_empty())
         elif index == 11:
+            va.AddInt(persist_data.get_pull_material())
+        elif index == 12:
+            va.AddInt(persist_data.get_pull_transform())
+        elif index == 13:
             va.AddInt(persist_data.get_pull_skeleton_deformer())
+        elif index == 14:
+            va.AddInt(persist_data.get_pull_animation())
         return lx.result.OK
 
 # bless the command to register it as a first class server (plugin)
