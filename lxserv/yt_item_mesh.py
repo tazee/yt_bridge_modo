@@ -19,6 +19,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 '''
 
 from pydoc import cli
+from re import sub
 
 import lx
 import lxifc
@@ -176,6 +177,11 @@ def paste(clip, obj_data):
     normals = mesh_data.get('normals', [])
     subdivision = mesh_data.get('subdivision', [])
 
+    if subdivision and len(subdivision) > 0:
+        itype = lx.symbol.iPTYP_PSUB
+    else:
+        itype = lx.symbol.iPTYP_FACE
+
     layer_svc = lx.service.Layer()
     scan1 = layer_svc.ScanAllocate(lx.symbol.f_LAYERSCAN_EDIT | lx.symbol.f_LAYERSCAN_ACTIVE)
     if scan1.test() == False or scan1.Count() == 0:
@@ -206,7 +212,6 @@ def paste(clip, obj_data):
 
     # paste polygons data to geometry
     if polygons:
-        itype = lx.symbol.iPTYP_FACE if subdivision is None else lx.symbol.iPTYP_PSUB
         yt_polygons.paste(clip, polygons, materials, itype)
 
     # paste materials data to geometry

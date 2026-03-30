@@ -114,6 +114,11 @@ def copy(clip, item):
 # Paste object data of clipboard to Modo object
 def paste(clip, obj_data):
     print(f"paste: to items list {len(clip.items)}")
+
+    clip.coord = clip.data.get('metadata', {}).get('coordinate_system', '').lower()
+    clip.unit_scale = float(clip.data.get('metadata', {}).get('unit_scale', 1.0))
+    clip.base_dir = clip.data.get('metadata', {}).get('custom', {}).get('base_dir', None)
+    
     type = obj_data.get('type', '')
     if type not in clip.import_types:
         print(f"Skip importing {obj_data.get('type', '')} because it's not in import types {clip.import_types}")

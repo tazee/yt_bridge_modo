@@ -108,6 +108,22 @@ def convert_matrix_transform_from_coord(translation, rotation_quat, scale, src_c
     s = modo.Vector3(scale)
     return t, q, s
 
+def convert_rotation_euler(vec, src_coord):
+    if not src_coord:
+        return mathutils.Vector(vec)
+    key = src_coord.lower()
+    if 'z_up_rh' in key:
+        return modo.Vector3((vec[0], vec[2], vec[1]))
+    return modo.Vector3(vec)
+
+def convert_scale(vec, src_coord):
+    if not src_coord:
+        return mathutils.Vector(vec)
+    key = src_coord.lower()
+    if 'z_up_rh' in key:
+        return modo.Vector3((vec[0], vec[2], vec[1]))
+    return modo.Vector3(vec)
+
 def get_object_matrix(obj_data):
     obj_transform = obj_data.get('object_transform', {})
     loc = obj_transform.get('translation', [0.0, 0.0, 0.0])
