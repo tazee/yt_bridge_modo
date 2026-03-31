@@ -32,6 +32,8 @@
 		<source target="yt_bridge_modo/lxserv/yt_item_curve.py">lxserv/yt_item_curve.py</source>
 		<source target="yt_bridge_modo/lxserv/yt_normals.py">lxserv/yt_normals.py</source>
 		<source target="yt_bridge_modo/lxserv/yt_pull.py">lxserv/yt_pull.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_animation.py">lxserv/yt_pull.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_subdivision.py">lxserv/yt_pull.py</source>
 		<source target="yt_bridge_modo/python/__init__.py">python/__init__.py</source>
 		<source target="yt_bridge_modo/python/msgpack/__init__.py">python/msgpack/__init__.py</source>
 		<source target="yt_bridge_modo/python/msgpack/exceptions.py">python/msgpack/exceptions.py</source>

@@ -108,19 +108,40 @@ def convert_matrix_transform_from_coord(translation, rotation_quat, scale, src_c
     s = modo.Vector3(scale)
     return t, q, s
 
-def convert_rotation_euler(vec, src_coord):
-    if not src_coord:
-        return mathutils.Vector(vec)
-    key = src_coord.lower()
-    if 'z_up_rh' in key:
-        return modo.Vector3((vec[0], vec[2], vec[1]))
+def convert_rotation_euler(clip, obj_data, vec):
+    coord = clip.data.get('metadata', {}).get('coordinate_system', '').lower()
+    if not coord:
+        return modo.Vector3.Vector(vec)
+    if 'z_up_rh' in coord:
+        R_fix = get_view_basis_matrix(clip, obj_data)
+        if R_fix is None:
+            return modo.Vector3((vec[0], vec[2], vec[1]))
+        else:
+            rot_mat = modo.Matrix4.fromEuler(vec, order='xyz')
+            rot_mat = rot_mat * modo.Matrix4(R_fix)
+            angles = modo.Vector3(rot_mat.asEuler())
+            return angles
     return modo.Vector3(vec)
 
-def convert_scale(vec, src_coord):
-    if not src_coord:
-        return mathutils.Vector(vec)
-    key = src_coord.lower()
-    if 'z_up_rh' in key:
+def convert_rotation_quat(clip, obj_data, quat):
+    coord = clip.data.get('metadata', {}).get('coordinate_system', '').lower()
+    rot_mat = quat.toMatrix4()
+    if not coord:
+        return modo.Vector3.Vector(rot_mat.asEuler())
+    if 'z_up_rh' in coord:
+        rot_mat = rot_mat * modo.Matrix4(B2M)
+        R_fix = get_view_basis_matrix(clip, obj_data)
+        if R_fix is not None:
+            rot_mat = rot_mat * modo.Matrix4(R_fix)
+        angles = modo.Vector3(rot_mat.asEuler())
+        return angles
+    return modo.Vector3.Vector(rot_mat.asEuler())
+
+def convert_scale(clip, obj_data, vec):
+    coord = clip.data.get('metadata', {}).get('coordinate_system', '').lower()
+    if not coord:
+        return modo.Vector3.Vector(vec)
+    if 'z_up_rh' in coord:
         return modo.Vector3((vec[0], vec[2], vec[1]))
     return modo.Vector3(vec)
 

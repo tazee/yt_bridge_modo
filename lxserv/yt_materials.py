@@ -36,7 +36,6 @@ def copy(clip):
     clip.materials = []
     for material in clip.scene.items("advancedMaterial"):
         mask = material.parent
-        print(f"material {material.name} mask {mask}")
         if not mask or mask.type != 'mask':
             if use_mask_all:
                 continue
@@ -134,14 +133,12 @@ def copy_textures(clip, material):
                     filename = channel.get()
                     texture['image'] = filename
                     channel = it.channel("colorspace")
-                    print(f"colorspace channel {channel}")
                     if channel is None:
                         continue
                     colorspace = convert_colorspace_from(channel.get())
                     if colorspace is not None:
                         texture['colorspace'] = colorspace
 
-            print(f"texture {texture}")
             if texture['uv_map'] is not None and texture['image'] is not None:
                 textures.append(texture)
     if len(textures) == 0:

@@ -241,7 +241,7 @@ def paste(clip, obj_data):
         for key in animation.get('rotation_euler', []):
             frame = key.get('frame', 0)
             val = key.get('value', [0.0, 0.0, 0.0])
-            val = yt_xfrm.convert_rotation_euler(val, clip.coord)
+            val = yt_xfrm.convert_rotation_euler(clip, obj_data, val)
             time = frame / animation['fps']
             transform = modo_item.rotation
             transform.set(val, time=time, key=True)
@@ -253,8 +253,7 @@ def paste(clip, obj_data):
             val = key.get('value', [1.0, 0.0, 0.0, 0.0])
             w, x, y, z = val
             quat = modo.Quaternion((x, y, z, w))
-            mat3 = quat.toMatrix3()
-            val = yt_xfrm.convert_rotation_euler(mat3.asEuler(), clip.coord)
+            val = yt_xfrm.convert_rotation_quat(clip, obj_data, quat)
             time = frame / animation['fps']
             transform = modo_item.rotation
             transform.set(val, time=time, key=True)
@@ -264,7 +263,7 @@ def paste(clip, obj_data):
             frame = key.get('frame', 0)
             val = key.get('value', [1.0, 1.0, 1.0])
             time = frame / animation['fps']
-            val = yt_xfrm.convert_scale(val, clip.coord)
+            val = yt_xfrm.convert_scale(clip, obj_data, val)
             transform = modo_item.scale
             transform.set(val, time=time, key=True)
 
