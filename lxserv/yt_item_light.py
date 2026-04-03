@@ -144,7 +144,7 @@ def setup_item(clip, obj_data):
         itype = c.SUNLIGHT_TYPE
 
     # コピー元のオブジェクトを検索する
-    clip.source_item = clip.lookup_item(name, lx.symbol.sITYPE_LIGHT)
+    clip.source_item = clip.lookup_item(name, lx.symbol.sITYPE_LIGHT, super_type_test=True)
 
     inst_item = clip.get_indexed_item(linked_index)
     print(f"setup_item: {name} new_obj {clip.new_obj} dup_obj {clip.dup_obj} source_item {clip.source_item} inst_item {inst_item}")

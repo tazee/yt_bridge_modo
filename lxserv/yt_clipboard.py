@@ -472,15 +472,23 @@ class Clipboard:
         return False
 
     # Lookup object in the current scene based on the clipboard data
-    def lookup_item(self, name, type, source_only=True):
+    def lookup_item(self, name, type, source_only=True, super_type_test=True):
         if source_only:
             for item in self.source_items:
-                if item.name == name and item.type == type:
-                    return item
+                if item.name == name:
+                    if item.type == type:
+                        return item
+                    if super_type_test:
+                        if self.itemTypeTest(item, type):
+                            return item
         else:
             for item in self.scene.items():
-                if item.name == name and item.type == type:
-                    return item
+                if item.name == name:
+                    if item.type == type:
+                        return item
+                    if super_type_test:
+                        if self.itemTypeTest(item, type):
+                            return item
         return None
 
     # check if the polygon has bridge edge to connect between outer and an inner loop
@@ -534,6 +542,8 @@ class Clipboard:
             return True
         if lx.object.Item(item).PackageTest('ik.joint'):
             return True
+        if self.connect_to_influcence(item):
+            return True
         try:
             index = item.ChannelLookup('link')
             if index >= 0:
@@ -552,6 +562,18 @@ class Clipboard:
                     return True
         except Exception:
             pass
+        return False
+
+    def connect_to_influcence(self, bone_item):
+        graph = bone_item.itemGraph(lx.symbol.sGRAPH_DEFORMERS)
+        for geninf in graph.forward():
+            if geninf.type != lx.symbol.sITYPE_GENINFLUENCE:
+                continue
+            graphI = geninf.itemGraph(lx.symbol.sGRAPH_DEFORMERS)
+            for item in graphI.forward():
+                if item.type != lx.symbol.sITYPE_MESH:
+                    continue
+                return True
         return False
     
     def is_joint_root(self, item):
