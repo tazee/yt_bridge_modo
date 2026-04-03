@@ -76,6 +76,8 @@ class Clipboard:
         self.import_animation = False
         self.export_animation = False
         self.bake_keyframes = True
+        self.bone_pairs = {}
+        self.bone_items = []
     
     def clear(self):
         self.materials.clear()
@@ -137,7 +139,7 @@ class Clipboard:
         #for obj_data in objects:
         self.indexed_items = [None] * len(objects)
         for i, obj_data in enumerate(objects):
-            print(f"[{i}] {obj_data['name']} {obj_data['type']}")
+            #print(f"[{i}] {obj_data['name']} {obj_data['type']}")
             self.item = None
             yt_item.paste(self, obj_data)
             self.indexed_items[i] = self.item

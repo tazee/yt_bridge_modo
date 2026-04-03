@@ -83,7 +83,6 @@ def paste(clip, obj_data):
     if setup_item(clip, obj_data) >= 0:
         return
 
-    print(f"** paste item {clip.item.Name()} {clip.item.Type()} **")
     chanWrite = clip.scene.chanWrite
     modo_item = modo.Item(clip.item)
 

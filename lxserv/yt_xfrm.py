@@ -108,7 +108,7 @@ def convert_matrix_transform_from_coord(translation, rotation_quat, scale, src_c
     s = modo.Vector3(scale)
     return t, q, s
 
-def convert_rotation_euler(clip, obj_data, vec):
+def convert_rotation_euler(clip, obj_data, vec, order):
     coord = clip.data.get('metadata', {}).get('coordinate_system', '').lower()
     if not coord:
         return modo.Vector3.Vector(vec)
@@ -117,7 +117,7 @@ def convert_rotation_euler(clip, obj_data, vec):
         if R_fix is None:
             return modo.Vector3((vec[0], vec[2], vec[1]))
         else:
-            rot_mat = modo.Matrix4.fromEuler(vec, order='xyz')
+            rot_mat = modo.Matrix4.fromEuler(vec, order=order.lower())
             rot_mat = rot_mat * modo.Matrix4(R_fix)
             angles = modo.Vector3(rot_mat.asEuler())
             return angles
@@ -129,12 +129,15 @@ def convert_rotation_quat(clip, obj_data, quat):
     if not coord:
         return modo.Vector3.Vector(rot_mat.asEuler())
     if 'z_up_rh' in coord:
-        rot_mat = rot_mat * modo.Matrix4(B2M)
+        rot_mat.transpose()
+        rot_mat = modo.Matrix4(B2M) * rot_mat * modo.Matrix4(M2B)
         R_fix = get_view_basis_matrix(clip, obj_data)
-        if R_fix is not None:
-            rot_mat = rot_mat * modo.Matrix4(R_fix)
-        angles = modo.Vector3(rot_mat.asEuler())
-        return angles
+        if R_fix is None:
+            return modo.Vector3(rot_mat.asEuler())
+        else:
+            rot_mat = modo.Matrix4(R_fix) * rot_mat
+            angles = modo.Vector3(rot_mat.asEuler())
+            return angles
     return modo.Vector3.Vector(rot_mat.asEuler())
 
 def convert_scale(clip, obj_data, vec):
@@ -210,7 +213,6 @@ def set_object_transform(clip, obj_data):
 
         # Restore matrix_local from Blender
         matrix = mat_loc * mat_rot * mat_scl
-        #print(f"** matrix_local {matrix}")
         matrix.transpose()
         if 'z_up_rh' in coord:
             matrix = modo.Matrix4(B2M) * matrix * modo.Matrix4(M2B)
@@ -228,6 +230,7 @@ def set_object_transform(clip, obj_data):
         modo_item.position.set(pos)
         modo_item.scale.set(scl)
         modo_item.rotation.set(rot_mat.asEuler())
+        print(f"rot_mat {rot_mat} euler {rot_mat.asEuler()}")
 
 def get_view_basis_matrix(clip, obj_data):
     if 'view_basis_matrix' not in obj_data:

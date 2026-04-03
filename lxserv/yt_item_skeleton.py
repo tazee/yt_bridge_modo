@@ -78,8 +78,6 @@ def copy(clip, obj_data):
         children = modo_item.children(recursive=True, itemType=c.LOCATOR_TYPE)
 
     for child in children:
-        #locator = lx.object.Locator(child)
-        #M = locator.WorldTransform4(chanRead)
         valObj = chanRead.Value(child, child.ChannelLookup('wposMatrix'))
         M4 = lxu.object.Matrix(valObj)
         M = M4.Get4()
@@ -91,8 +89,6 @@ def copy(clip, obj_data):
         bone['edit']['tail'] = [0.0, 0.0, 0.0]
         bone['edit']['roll'] = 0.0
         bone['edit']['use_connect'] = False
-        #bone['edit']['head_radius'] = chanRead.Value(child, child.ChannelLookup('isRadius')) * 10.0
-        #bone['edit']['tail_radius'] = bone['edit']['head_radius']
         bones[child.name] = bone
         items[child.name] = child
 
@@ -130,23 +126,20 @@ def copy(clip, obj_data):
                 child_edit = child_data.get('edit', {})
                 child_edit['use_connect'] = True
                 edit['tail'] = child_edit.get('head', [0.0, 0.0, 0.0])
+                clip.bone_pairs[bone_name] = child_name
             elif len(child_table[bone_name]) > 1:
                 n = len(child_table[bone_name])
-                #tail = modo.Vector3([0.0, 0.0, 0.0])
                 for i in range(n):
                     child_name = child_table[bone_name][i]
                     child_data = bones[child_name]
                     child_edit = child_data.get('edit', {})
                     child_edit['use_connect'] = False
-                    #head = modo.Vector3(child_edit.get('head', [0.0, 0.0, 0.0]))
-                    #tail += head
-                #edit['tail'] = [tail[0] / n, tail[1] / n, tail[2] / n]
                 child_name = child_table[bone_name][n-1]
                 child_data = bones[child_name]
                 child_edit = child_data.get('edit', {})
                 child_edit['use_connect'] = True
                 edit['tail'] = child_edit.get('head', [0.0, 0.0, 0.0])
-            #print(f"bone_name {bone_name} tail {edit['tail']}")
+                clip.bone_pairs[bone_name] = child_name
 
     # remove tail bones
     for bone_name, item in items.items():
@@ -155,6 +148,8 @@ def copy(clip, obj_data):
 
     if mesh_name is not None:
         data['mesh'] = mesh_name
+
+    clip.bone_items = list(children)
 
     data['bones'] = bones
     obj_data['type'] = 'ARMATURE'
