@@ -542,8 +542,6 @@ class Clipboard:
             return True
         if lx.object.Item(item).PackageTest('ik.joint'):
             return True
-        if self.connect_to_influcence(item):
-            return True
         try:
             index = item.ChannelLookup('link')
             if index >= 0:
