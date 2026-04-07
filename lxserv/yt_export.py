@@ -72,7 +72,6 @@ class BridgeExport(lxu.command.BasicCommand):
             if push_objects == 'SELECTED_OBJECTS' or push_objects == 'SELECTED_FACES':
                 if not modo_item.selected:
                     continue
-            print(f"Item: {modo_item.name} Type: {modo_item.type} Selected: {modo_item.selected}")
             items.append(modo_item)
 
         if push_objects == 'SELECTED_FACES':

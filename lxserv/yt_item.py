@@ -36,6 +36,9 @@ def copy(clip, item):
     clip.item = item
     order = clip.getRotOrder()
 
+    # check locator animation
+    use_skeleton = False
+
     if item.isAnInstance:
         modo_item = modo.LocatorSuperType(item)
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_MESH):
@@ -46,8 +49,9 @@ def copy(clip, item):
         modo_item = modo.Light(item)
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_LOCATOR):
         modo_item = modo.LocatorSuperType(item)
-        if clip.is_skeleton_child(item):
-            return None
+        if use_skeleton:
+            if clip.is_skeleton_child(item):
+                return None
     else:
         print(f"Unsupported item type: {clip.itemType(item)}")
         return None
@@ -98,8 +102,12 @@ def copy(clip, item):
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_LIGHT):
         yt_item_light.copy(clip, obj_data)
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_LOCATOR):
-        if clip.is_skeleton_root(item):
-            yt_item_skeleton.copy(clip, obj_data)
+        if use_skeleton:
+            if clip.is_skeleton_root(item):
+                print(f"** skeleton root {item.name} {clip.is_skeleton_root(item)}")
+                yt_item_skeleton.copy(clip, obj_data)
+            else:
+                yt_item_locator.copy(clip, obj_data)
         else:
             yt_item_locator.copy(clip, obj_data)
 

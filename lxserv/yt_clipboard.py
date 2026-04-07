@@ -108,7 +108,9 @@ class Clipboard:
         if items is not None:
             self.items = [item for item in items]
 
-        print(f"copy: from items list {len(self.items)} animation {self.export_animation} bake_keyframes {self.bake_keyframes}")
+        self.bounding_box = self.calc_bounding_box(self.items)
+
+        #print(f"copy: from items list {len(self.items)} animation {self.export_animation} bake_keyframes {self.bake_keyframes}")
         items = []
         for item in self.items:
             obj_data = yt_item.copy(self, item)
@@ -519,13 +521,23 @@ class Clipboard:
     
     def is_skeleton_child(self, item):
         modo_item = modo.Item(item)
+        parent = modo_item.parent
+        while parent is not None:
+            if self.is_joint(parent):
+                return True
+            parent_tag = self.ItemTag(parent,'ARMA')
+            if parent_tag and parent_tag != '':
+                return True
+            parent = parent.parent
+        '''
         is_joint = self.is_joint(modo_item)
         if is_joint and modo_item.parent:
             if self.is_joint(modo_item.parent):
                 return True
             parent_tag = self.ItemTag(modo_item.parent,'ARMA')
             if parent_tag and parent_tag != '':
-                return True  
+                return True
+        '''
         return False
     
     def is_skeleton_root(self, item):
@@ -542,21 +554,23 @@ class Clipboard:
             return True
         if lx.object.Item(item).PackageTest('ik.joint'):
             return True
+        '''
+        try:
+            index = item.ChannelLookup('FBX_LocatorType')
+            if index >= 0:
+                type = self.scene.chanRead.Integer(item, index)
+                # FBX LocatorType (None/Joint/Null/Marker)
+                if type == 1:
+                    return True
+        except Exception:
+            pass
+        '''
         try:
             index = item.ChannelLookup('link')
             if index >= 0:
                 link = self.scene.chanRead.Integer(item, index)
                 # Link (None/Line/Custom)
-                if link != 2:
-                    return False
-        except Exception:
-            pass
-        try:
-            index = item.ChannelLookup('FBX_LocatorType')
-            if index >= 0:
-                type = self.scene.chanRead.Integer(item, index)
-                # FBX LocatorType (None/Joint/Null/Markder)
-                if type == 1:
+                if link != 0:
                     return True
         except Exception:
             pass
@@ -599,3 +613,29 @@ class Clipboard:
                 if item.id == ident:
                     return item.name
         return name
+
+    def calc_bounding_box(self, items):
+        if not items:
+            return None
+        min_x = min_y = min_z = float('inf')
+        max_x = max_y = max_z = float('-inf')
+        for item in items:
+            pos = modo.LocatorSuperType(item).position.get()
+            if self.itemTypeTest(item, lx.symbol.sITYPE_MESH):
+                mesh = modo.Mesh(item)
+                mesh_geom = mesh.geometry
+                vec_min, vec_max = mesh_geom.boundingBox
+                min_x = min(min_x, pos[0] - (vec_max[0] - vec_min[0]) / 2.0)
+                min_y = min(min_y, pos[1] - (vec_max[1] - vec_min[1]) / 2.0)
+                min_z = min(min_z, pos[2] - (vec_max[2] - vec_min[2]) / 2.0)
+                max_x = max(max_x, pos[0] + (vec_max[0] - vec_min[0]) / 2.0)
+                max_y = max(max_y, pos[1] + (vec_max[1] - vec_min[1]) / 2.0)
+                max_z = max(max_z, pos[2] + (vec_max[2] - vec_min[2]) / 2.0)
+            else:
+                min_x = min(min_x, pos[0])
+                min_y = min(min_y, pos[1])
+                min_z = min(min_z, pos[2])
+                max_x = max(max_x, pos[0])
+                max_y = max(max_y, pos[1])
+                max_z = max(max_z, pos[2])
+        return (min_x, min_y, min_z), (max_x, max_y, max_z)

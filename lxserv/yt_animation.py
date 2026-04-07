@@ -19,6 +19,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 '''
 
 import lx
+import lxu
 import modo
 import yt_xfrm
 
@@ -45,11 +46,13 @@ def copy(clip, obj_data):
     is_pos = position_is_animated(clip.item)
     is_rot = rotation_is_animated(clip.item)
     is_scl = scale_is_animated(clip.item)
+    #print(f"copy: item {clip.item.name} is_pos {is_pos} is_rot {is_rot} is_scl {is_scl}")
 
     if is_pos:
         export_transform(clip, basis, animation, modo_item.position, 'location')
     if is_rot:
         export_transform(clip, basis, animation, modo_item.rotation, 'rotation_euler')
+        #export_transform(clip, basis, animation, modo_item.rotation, 'rotation_quaternion')
     if is_scl:
         export_transform(clip, basis, animation, modo_item.scale, 'scale')
 
@@ -83,9 +86,49 @@ def export_transform(clip, basis, animation, transform, channel):
             'keyframes': []
         }
         frames = get_envelope_frames(clip, transform)
+        #print(f"transform {dir(transform)} channel {dir(transform.channel)}")
+        chanRead = lxu.object.ChannelRead(clip.scene.chanRead)
+        modo_item = modo.LocatorSuperType(clip.item)
+        print(f"transform {modo_item.name} num_transforms {len(modo_item.transforms)}")
+        for trans in modo_item.transforms:
+            print(f"-- transform {trans.name}")
         for frame in frames:
             time = frame / clip.scene.fps
-            vec = transform.get(time=time, action=lx.symbol.s_ACTIONLAYER_ANIM)
+            #lx.eval(f'select.time {time}')
+            #vec = transform.get(time=time, action=lx.symbol.s_ACTIONLAYER_ANIM)
+            chanRead.SetTime(time)
+            vec = transform.get(time=time)
+            if channel == 'rotation_quaternion':
+                quat = modo.Quaternion()
+                quat.fromMatrix4(modo.Matrix4().fromEuler(vec, clip.getRotOrder()))
+                vec = [quat[3], quat[0], quat[1], quat[2]]
+            if channel == 'location':
+                valObj = chanRead.Value(modo_item, modo_item.ChannelLookup('wposMatrix'))
+                M4 = lxu.object.Matrix(valObj)
+                M = M4.Get4()
+                m4 = modo.Matrix4(M)
+                vec = m4.position
+                if modo_item.parent is not None:
+                    valObj = chanRead.Value(modo_item.parent, modo_item.parent.ChannelLookup('wposMatrix'))
+                    M4 = lxu.object.Matrix(valObj)
+                    M = M4.Get4()
+                    m4Inv = modo.Matrix4(M).inverted()
+                    vec = modo.Matrix4._matrix_vectorMultiply(m4Inv, vec)
+            '''
+            elif channel == 'rotation_euler':
+                valObj = chanRead.Value(modo_item, modo_item.ChannelLookup('wrotMatrix'))
+                M4 = lxu.object.Matrix(valObj)
+                M = M4.Get4()
+                m4 = modo.Matrix4(M)
+                vec = m4.asEuler()
+            elif channel == 'scale':
+                valObj = chanRead.Value(modo_item, modo_item.ChannelLookup('wsclMatrix'))
+                M4 = lxu.object.Matrix(valObj)
+                M = M4.Get4()
+                m4 = modo.Matrix4(M)
+                #vec = (modo.Vector3(m4.m[i]).length() for i in range(3))
+                vec = [1.0, 1.0, 1.0]
+            '''
             key = {
                 'frame': frame,
                 'value': list(vec)

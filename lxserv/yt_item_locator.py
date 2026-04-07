@@ -28,6 +28,16 @@ import yt_xfrm
 # Copy Modo item into clipboard
 def copy(clip, obj_data):
     obj_data['type'] = 'EMPTY'
+    vec_min = modo.Vector3(clip.bounding_box[0])
+    vec_max = modo.Vector3(clip.bounding_box[1])
+    display_size = (vec_max - vec_min).length() * 0.01
+    if display_size == 0.0:
+        return
+    data = {
+        'empty_display_size': display_size
+    }
+    obj_data['empty'] = data
+
     return True
 
 # Paste object data of clipboard to Modo object
