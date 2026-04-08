@@ -39,7 +39,6 @@ def copy(clip, obj_data):
         'fps': clip.scene.fps,
         'frame_start': frame_start,
         'frame_end': frame_end,
-        'rotation_mode': clip.getRotOrder(),
         'fcurves': [],
     }
 
@@ -48,23 +47,99 @@ def copy(clip, obj_data):
     is_scl = scale_is_animated(clip.item)
     #print(f"copy: item {clip.item.name} is_pos {is_pos} is_rot {is_rot} is_scl {is_scl}")
 
+    clip.preRot = get_transform_item(clip, 'rotation', "PreRotation")
+    clip.postRot = get_transform_item(clip, 'rotation', "PostRotation")
+
+    if clip.preRot is not None:
+        export_keyframe(clip, animation, clip.preRot, 'preRotation')
+    if clip.postRot is not None:
+        export_keyframe(clip, animation, clip.postRot, 'postRotation')
+    
+    gang = clip.bake_keyframes
+
     if is_pos:
-        export_transform(clip, basis, animation, modo_item.position, 'location')
+        export_transform(clip, animation, modo_item.position, 'location', gang)
     if is_rot:
-        export_transform(clip, basis, animation, modo_item.rotation, 'rotation_euler')
-        #export_transform(clip, basis, animation, modo_item.rotation, 'rotation_quaternion')
+        if basis is not None or clip.preRot is not None or clip.postRot is not None:
+            gang = True
+        export_transform(clip, animation, modo_item.rotation, 'rotation_euler', gang)
+        #export_transform(clip, basis, animation, modo_item.rotation, 'rotation_quaternion', gang)
     if is_scl:
-        export_transform(clip, basis, animation, modo_item.scale, 'scale')
+        export_transform(clip, animation, modo_item.scale, 'scale', gang)
 
     if len(animation['fcurves']) == 0:
         return None
 
     obj_data['animation'] = animation
 
+def get_transform_item(clip, type, name):
+    modo_item = modo.LocatorSuperType(clip.item)
+    for transform in modo_item.transforms:
+        if transform.type == type and name.lower() in transform.name.lower():
+            return transform
+    return None
+
+def get_fcurve(animation, channel, array_index):
+    for fcurve in animation.get('fcurves', []):
+        if fcurve.get('channel', '') == channel and fcurve.get('array_index', -1) == array_index:
+            return fcurve
+    return None
+
+def export_keyframe(clip, animation, transform, channel, frame=0):
+    fcurve = get_fcurve(animation, channel, -1)
+    if fcurve is None:
+        fcurve = {
+            'channel': channel,
+            'data_path': channel,
+            'array_index': -1,
+            'keyframes': []
+        }
+        animation['fcurves'].append(fcurve)
+    time = frame / clip.scene.fps
+    vec = transform.get(time=time)
+    key = {
+        'frame': frame,
+        'value': list(vec)
+    }
+    if transform.type == 'rotation':
+        order = transform.channel('order')
+        if order is not None:
+            fcurve['rotation_order'] = order.get().upper()
+    fcurve['keyframes'].append(key)
+
 # Export transform keyframes to fcurves
-def export_transform(clip, basis, animation, transform, channel):
+def export_transform(clip, animation, transform, channel, gang):
+    # Export keyframes by baking them or per (x,y,z) channels without basis
+    if gang == True:
+        fcurve = {
+            'channel': channel,
+            'data_path': channel,
+            'array_index': -1,
+            'keyframes': []
+        }
+        rotation_order = clip.getRotOrder()
+        if transform.type == 'rotation':
+            order = transform.channel('order')
+            if order is not None:
+                rotation_order = order.get().upper()
+                fcurve['rotation_order'] = rotation_order
+        frames = get_envelope_frames(clip, transform)
+        for frame in frames:
+            time = frame / clip.scene.fps
+            vec = transform.get(time=time)
+            if channel == 'rotation_quaternion':
+                quat = modo.Quaternion()
+                quat.fromMatrix4(modo.Matrix4().fromEuler(vec, rotation_order))
+                vec = [quat[3], quat[0], quat[1], quat[2]]
+            key = {
+                'frame': frame,
+                'value': list(vec)
+            }
+            fcurve['keyframes'].append(key)
+        animation['fcurves'].append(fcurve)
+
     # Export keyframes per channels
-    if basis is None and clip.bake_keyframes == False:
+    else:
         xfrms = [transform.x, transform.y, transform.z]
         for i in range(3):
             keyframes = get_keyframes(clip, get_evenvelope(clip, xfrms[i]))
@@ -75,66 +150,12 @@ def export_transform(clip, basis, animation, transform, channel):
                     'array_index': i,
                     'keyframes': keyframes
                 }
+                if transform.type == 'rotation':
+                    order = transform.channel('order')
+                    if order is not None:
+                        rotation_order = order.get().upper()
+                        fcurve['rotation_order'] = rotation_order
                 animation['fcurves'].append(fcurve)
-
-    # Export keyframes by baking them or per (x,y,z) channels without basis
-    else:
-        fcurve = {
-            'channel': channel,
-            'data_path': channel,
-            'array_index': -1,
-            'keyframes': []
-        }
-        frames = get_envelope_frames(clip, transform)
-        #print(f"transform {dir(transform)} channel {dir(transform.channel)}")
-        chanRead = lxu.object.ChannelRead(clip.scene.chanRead)
-        modo_item = modo.LocatorSuperType(clip.item)
-        print(f"transform {modo_item.name} num_transforms {len(modo_item.transforms)}")
-        for trans in modo_item.transforms:
-            print(f"-- transform {trans.name}")
-        for frame in frames:
-            time = frame / clip.scene.fps
-            #lx.eval(f'select.time {time}')
-            #vec = transform.get(time=time, action=lx.symbol.s_ACTIONLAYER_ANIM)
-            chanRead.SetTime(time)
-            vec = transform.get(time=time)
-            if channel == 'rotation_quaternion':
-                quat = modo.Quaternion()
-                quat.fromMatrix4(modo.Matrix4().fromEuler(vec, clip.getRotOrder()))
-                vec = [quat[3], quat[0], quat[1], quat[2]]
-            if channel == 'location':
-                valObj = chanRead.Value(modo_item, modo_item.ChannelLookup('wposMatrix'))
-                M4 = lxu.object.Matrix(valObj)
-                M = M4.Get4()
-                m4 = modo.Matrix4(M)
-                vec = m4.position
-                if modo_item.parent is not None:
-                    valObj = chanRead.Value(modo_item.parent, modo_item.parent.ChannelLookup('wposMatrix'))
-                    M4 = lxu.object.Matrix(valObj)
-                    M = M4.Get4()
-                    m4Inv = modo.Matrix4(M).inverted()
-                    vec = modo.Matrix4._matrix_vectorMultiply(m4Inv, vec)
-            '''
-            elif channel == 'rotation_euler':
-                valObj = chanRead.Value(modo_item, modo_item.ChannelLookup('wrotMatrix'))
-                M4 = lxu.object.Matrix(valObj)
-                M = M4.Get4()
-                m4 = modo.Matrix4(M)
-                vec = m4.asEuler()
-            elif channel == 'scale':
-                valObj = chanRead.Value(modo_item, modo_item.ChannelLookup('wsclMatrix'))
-                M4 = lxu.object.Matrix(valObj)
-                M = M4.Get4()
-                m4 = modo.Matrix4(M)
-                #vec = (modo.Vector3(m4.m[i]).length() for i in range(3))
-                vec = [1.0, 1.0, 1.0]
-            '''
-            key = {
-                'frame': frame,
-                'value': list(vec)
-            }
-            fcurve['keyframes'].append(key)
-        animation['fcurves'].append(fcurve)
 
 def is_joint_root(clip, obj_data):
     if obj_data['type'] != 'ARMATURE':
@@ -241,6 +262,7 @@ def paste(clip, obj_data):
         channel = fcurve.get('channel', '')
         data_path = fcurve.get('data_path', '')
         index = fcurve.get('array_index', '')
+        rotation_order = fcurve.get('rotation_order', clip.getRotOrder())
 
         # keyframe fcurves
         if channel == data_path:
@@ -274,6 +296,8 @@ def paste(clip, obj_data):
                         val = key.get('value', 0.0)
                         time = frame / fps
                         xfrms[index].set(val, time=time, key=True)
+                    order = transform.channel('order')
+                    order.set(rotation_order)
                 elif channel == 'scale':
                     transform = modo_item.scale
                     xfrms = [transform.x, transform.y, transform.z]
@@ -294,14 +318,15 @@ def paste(clip, obj_data):
                         time = frame / fps
                         transform.set(val, time=time, key=True)
                 elif channel == 'rotation_euler':
-                    order = animation['rotation_mode']
                     transform = modo_item.rotation
                     for key in fcurve.get('keyframes', []):
                         frame = key.get('frame', 0)
                         val = key.get('value', [0.0, 0.0, 0.0])
-                        val = yt_xfrm.convert_rotation_euler(clip, obj_data, val, order)
+                        val = yt_xfrm.convert_rotation_euler(clip, obj_data, val, rotation_order)
                         time = frame / fps
                         transform.set(val, time=time, key=True)
+                    order = transform.channel('order')
+                    order.set(rotation_order)
                 elif channel == 'rotation_quaternion':
                     transform = modo_item.rotation
                     for key in fcurve.get('keyframes', []):
@@ -320,4 +345,28 @@ def paste(clip, obj_data):
                         time = frame / fps
                         val = yt_xfrm.convert_scale(clip, obj_data, val)
                         transform.set(val, time=time, key=True)
+                elif channel == 'preRotation':
+                    transform = get_transform_item(clip, 'rotation', "PreRotation")
+                    if transform is None:
+                        transform = modo_item.transforms.insert(xfrmType='rotation', placement='pre', name='PreRotation')
+                    for key in fcurve.get('keyframes', []):
+                        frame = key.get('frame', 0)
+                        val = key.get('value', [0.0, 0.0, 0.0])
+                        val = yt_xfrm.convert_rotation_euler(clip, obj_data, val, rotation_order)
+                        time = frame / fps
+                        transform.set(val, time=time, key=True)
+                    order = transform.channel('order')
+                    order.set(rotation_order)
+                elif channel == 'postRotation':
+                    transform = get_transform_item(clip, 'rotation', "PostRotation")
+                    if transform is None:
+                        transform = modo_item.transforms.insert(xfrmType='rotation', placement='post', name='PostRotation')
+                    for key in fcurve.get('keyframes', []):
+                        frame = key.get('frame', 0)
+                        val = key.get('value', [0.0, 0.0, 0.0])
+                        val = yt_xfrm.convert_rotation_euler(clip, obj_data, val, rotation_order)
+                        time = frame / fps
+                        transform.set(val, time=time, key=True)
+                    order = transform.channel('order')
+                    order.set(rotation_order)
 
