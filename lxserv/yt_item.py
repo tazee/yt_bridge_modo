@@ -30,6 +30,7 @@ import yt_item_light
 import yt_item_locator
 import yt_item_skeleton
 import yt_animation
+import yt_xfrm
 
 # Copy Modo item into clipboard
 def copy(clip, item):
@@ -56,9 +57,10 @@ def copy(clip, item):
         print(f"Unsupported item type: {clip.itemType(item)}")
         return None
 
-    pos = modo_item.position.get()
-    scl = modo_item.scale.get()
-    rot = modo_item.rotation.get()
+    #pos = modo_item.position.get()
+    #scl = modo_item.scale.get()
+    #rot = modo_item.rotation.get()
+    pos, scl, rot, order = yt_xfrm.get_item_transform(clip, modo_item)
     quat = modo.Quaternion()
     quat.fromMatrix4(modo.Matrix4().fromEuler(rot,order))
 

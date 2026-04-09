@@ -18,6 +18,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 '''
 
+import lx
+import lxu
 import modo
 import math
 
@@ -246,3 +248,68 @@ def get_view_basis_matrix(clip, obj_data):
     ))
 
     return basis_src * basis_dst.inverted()
+
+def get_item_local_matrix(clip, item, time=None):
+    chanRead = clip.scene.chanRead
+    if time is not None:
+        chanRead.SetTime(time)
+    valObj = chanRead.Value(item, item.ChannelLookup(lx.symbol.sICHAN_XFRMCORE_LOCALMATRIX))
+    M4 = lxu.object.Matrix(valObj)
+    M = M4.Get4()
+    return modo.Matrix4(M)
+
+def get_item_world_matrix(clip, item, time=None):
+    chanRead = clip.scene.chanRead
+    if time is not None:
+        chanRead.SetTime(time)
+    valObj = chanRead.Value(item, item.ChannelLookup(lx.symbol.sICHAN_XFRMCORE_WORLDMATRIX))
+    M4 = lxu.object.Matrix(valObj)
+    M = M4.Get4()
+    return modo.Matrix4(M)
+
+def get_item_transform(clip, item, time=None):
+    modo_item = modo.LocatorSuperType(item)
+    order = clip.getRotOrder(item=item)
+    nrot = 0
+    nloc = 0
+    nscl = 0
+    for transform in modo_item.transforms:
+        if transform.type == 'rotation':
+            nrot += 1
+        elif transform.type == 'location':
+            nloc += 1
+        elif transform.type == 'scale':
+            nscl += 1
+    if nrot < 2 and nloc < 2 and nscl < 2:
+        if time is not None:
+            pos = modo_item.position.get(time)
+            rot = modo_item.rotation.get(time)
+            scl = modo_item.scale.get(time)
+        else:
+            pos = modo_item.position.get()
+            rot = modo_item.rotation.get()
+            scl = modo_item.scale.get()
+    else:
+        localMatrix = get_item_local_matrix(clip, item, time=time)
+        pos = localMatrix.position
+        rot = localMatrix.asEuler(order=order.lower())
+        scl = [modo.Vector3(localMatrix[i]).length() for i in range(3)]
+    return pos, scl, rot, order
+
+def get_item_position(clip, item, time=None):
+    pos, _, _, _ = get_item_transform(clip, item, time=time)
+    return pos
+
+def get_item_rotation(clip, item, time=None):
+    _, _, rot, order = get_item_transform(clip, item, time=time)
+    return rot, order
+
+def get_item_scale(clip, item, time=None):
+    _, scl, _, _ = get_item_transform(clip, item, time=time)
+    return scl
+
+def get_item_quaternion(clip, item, time=None):
+    _, _, rot, order = get_item_transform(clip, item, time=time)
+    quat = modo.Quaternion()
+    quat.fromMatrix4(modo.Matrix4().fromEuler(rot,order))
+    return quat

@@ -160,9 +160,11 @@ class Clipboard:
     def write(self, format='BINARY', filename=None):
         return yt_file.write(self, format=format, filename=filename)
     
-    def getRotOrder(self):
+    def getRotOrder(self, item=None):
         try:
-            locator = lx.object.Locator(self.item)
+            if item is None:
+                item = self.item
+            locator = lx.object.Locator(item)
             xfrm = locator.GetTransformItem(lx.symbol.iXFRM_ROTATION)
             chan = xfrm.ChannelLookup(lx.symbol.sICHAN_ROTATION_ORDER)
             chan_read = lx.object.ChannelRead(self.scene.Channels(None, 0.0))
@@ -182,8 +184,10 @@ class Clipboard:
         else:
             return 'ZXY'
     
-    def setRotOrder(self, order):
-        locator = lx.object.Locator(self.item)
+    def setRotOrder(self, order, item=None):
+        if item is None:
+            item = self.item
+        locator = lx.object.Locator(item)
         xfrm = locator.GetTransformItem(lx.symbol.iXFRM_ROTATION)
         chan = xfrm.ChannelLookup(lx.symbol.sICHAN_ROTATION_ORDER)
         chan_write = lx.object.ChannelWrite(self.scene.Channels(None, 0.0))

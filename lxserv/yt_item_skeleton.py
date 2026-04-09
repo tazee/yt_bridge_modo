@@ -18,8 +18,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 '''
 
-from pydoc import cli
-
 import lx
 import lxu
 import modo

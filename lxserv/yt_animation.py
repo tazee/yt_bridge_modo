@@ -18,6 +18,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 '''
 
+from webbrowser import get
+
 import lx
 import lxu
 import modo
@@ -33,8 +35,6 @@ def copy(clip, obj_data):
 
     modo_item = modo.LocatorSuperType(clip.item)
 
-    basis = obj_data.get('view_basis_matrix', None)
-
     animation = {
         'fps': clip.scene.fps,
         'frame_start': frame_start,
@@ -46,26 +46,35 @@ def copy(clip, obj_data):
     is_rot = rotation_is_animated(clip.item)
     is_scl = scale_is_animated(clip.item)
     #print(f"copy: item {clip.item.name} is_pos {is_pos} is_rot {is_rot} is_scl {is_scl}")
-
-    clip.preRot = get_transform_item(clip, 'rotation', "PreRotation")
-    clip.postRot = get_transform_item(clip, 'rotation', "PostRotation")
-
-    if clip.preRot is not None:
-        export_keyframe(clip, animation, clip.preRot, 'preRotation')
-    if clip.postRot is not None:
-        export_keyframe(clip, animation, clip.postRot, 'postRotation')
-    
-    gang = clip.bake_keyframes
+    '''
+    if 'mixa' in modo_item.name:
+        for transform in modo_item.transforms:
+            if transform.x.isAnimated or transform.y.isAnimated or transform.z.isAnimated:
+                print(f"Item {modo_item.name}")
+                print(f"-- transform {transform.name} {transform.type}")
+                if transform.type == 'rotation':
+                    chanRead = clip.scene.chanWrite
+                    ix = transform.ChannelLookup('rot.X')
+                    iy = transform.ChannelLookup('rot.Y')
+                    iz = transform.ChannelLookup('rot.Z')
+                    print(f"ix {ix} iy {iy} iz {iz} IsBaked {chanRead.IsBaked(transform, ix)} {chanRead.IsBaked(transform, iy)} {chanRead.IsBaked(transform, iz)}")
+                    try:
+                        print(f"rot.X {chanRead.BakedSamples(transform, ix)}")
+                        print(f"rot.Y {chanRead.BakedSamples(transform, iy)}")
+                        print(f"rot.Z {chanRead.BakedSamples(transform, iz)}")
+                    except:
+                        pass
+                    #print(f"   {len(transform.x.envelope.keyframes)} {len(transform.y.envelope.keyframes)} {len(transform.z.envelope.keyframes)}") 
+            return None
+    '''
 
     if is_pos:
-        export_transform(clip, animation, modo_item.position, 'location', gang)
+        export_keyframes(clip, animation, modo_item, 'location')
     if is_rot:
-        if basis is not None or clip.preRot is not None or clip.postRot is not None:
-            gang = True
-        export_transform(clip, animation, modo_item.rotation, 'rotation_euler', gang)
-        #export_transform(clip, basis, animation, modo_item.rotation, 'rotation_quaternion', gang)
+        export_keyframes(clip, animation, modo_item, 'rotation_euler')
+        #export_keyframes(clip, basis, animation, modo_item, 'rotation_quaternion')
     if is_scl:
-        export_transform(clip, animation, modo_item.scale, 'scale', gang)
+        export_keyframes(clip, animation, modo_item, 'scale')
 
     if len(animation['fcurves']) == 0:
         return None
@@ -85,7 +94,7 @@ def get_fcurve(animation, channel, array_index):
             return fcurve
     return None
 
-def export_keyframe(clip, animation, transform, channel, frame=0):
+def export_keyframes(clip, animation, item, channel):
     fcurve = get_fcurve(animation, channel, -1)
     if fcurve is None:
         fcurve = {
@@ -95,17 +104,24 @@ def export_keyframe(clip, animation, transform, channel, frame=0):
             'keyframes': []
         }
         animation['fcurves'].append(fcurve)
-    time = frame / clip.scene.fps
-    vec = transform.get(time=time)
-    key = {
-        'frame': frame,
-        'value': list(vec)
-    }
-    if transform.type == 'rotation':
-        order = transform.channel('order')
-        if order is not None:
-            fcurve['rotation_order'] = order.get().upper()
-    fcurve['keyframes'].append(key)
+    frames = get_envelope_frames(clip, item)
+    for frame in frames:
+        time = frame / clip.scene.fps
+        if channel == 'rotation_euler':
+            vec, order = yt_xfrm.get_item_rotation(clip, item, time=time)
+            fcurve['rotation_order'] = order
+        elif channel == 'rotation_quaternion':
+            quat = yt_xfrm.get_item_quaternion(clip, item, time=time)
+            vec = [quat[3], quat[0], quat[1], quat[2]]
+        elif channel == 'scale':
+            vec = yt_xfrm.get_item_scale(clip, item, time=time)
+        else:
+            vec = yt_xfrm.get_item_position(clip, item, time=time)
+        key = {
+            'frame': frame,
+            'value': list(vec)
+        }
+        fcurve['keyframes'].append(key)
 
 # Export transform keyframes to fcurves
 def export_transform(clip, animation, transform, channel, gang):
@@ -123,7 +139,7 @@ def export_transform(clip, animation, transform, channel, gang):
             if order is not None:
                 rotation_order = order.get().upper()
                 fcurve['rotation_order'] = rotation_order
-        frames = get_envelope_frames(clip, transform)
+        frames = get_envelope_frames1(clip, transform)
         for frame in frames:
             time = frame / clip.scene.fps
             vec = transform.get(time=time)
@@ -142,7 +158,7 @@ def export_transform(clip, animation, transform, channel, gang):
     else:
         xfrms = [transform.x, transform.y, transform.z]
         for i in range(3):
-            keyframes = get_keyframes(clip, get_evenvelope(clip, xfrms[i]))
+            keyframes = get_keyframes(clip, get_evenvelope(xfrms[i]))
             if keyframes is not None:
                 fcurve = {
                     'channel': channel,
@@ -171,7 +187,30 @@ def get_bone_item(clip, bone_name):
             return item
     return None
 
-def get_envelope_frames(clip, transform):
+def get_envelope_frames(clip, item):
+    if clip.bake_keyframes:
+        frame_start, frame_end = clip.scene.sceneRange
+        return [frame for frame in range(frame_start, frame_end + 1)]
+    else:
+        frames = set()
+        if item is None:
+            return []
+        try:
+            for transform in item.transforms:
+                envelopes = [
+                    get_evenvelope(transform.x),
+                    get_evenvelope(transform.y),
+                    get_evenvelope(transform.z)
+                ]
+                for envelope in envelopes:
+                    if envelope is not None:
+                        for time, value in envelope.keyframes:
+                            frames.add(int(time * clip.scene.fps))
+        except Exception as e:
+            pass
+        return sorted(list(frames))
+
+def get_envelope_frames1(clip, transform):
     if clip.bake_keyframes:
         frame_start, frame_end = clip.scene.sceneRange
         return [frame for frame in range(frame_start, frame_end + 1)]
@@ -181,9 +220,9 @@ def get_envelope_frames(clip, transform):
             return []
         try:
             envelopes = [
-                get_evenvelope(clip, transform.x),
-                get_evenvelope(clip, transform.y),
-                get_evenvelope(clip, transform.z)
+                get_evenvelope(transform.x),
+                get_evenvelope(transform.y),
+                get_evenvelope(transform.z)
             ]
             for envelope in envelopes:
                 if envelope is not None:
@@ -193,8 +232,10 @@ def get_envelope_frames(clip, transform):
             pass
         return sorted(list(frames))
 
-def get_evenvelope(clip, transform):
+def get_evenvelope(transform):
     if transform is None:
+        return None
+    if transform.isAnimated == False:
         return None
     try:
         envelope = transform.envelope
@@ -217,34 +258,49 @@ def get_keyframes(clip, envelope):
         return None
     return keyframes
 
+def transform_is_animated(transform):
+    return transform.isAnimated
+    '''
+    envelope = get_evenvelope(transform)
+    if envelope is None:
+        return False
+    return len(envelope.keyframes) > 1
+    '''
+
 def position_is_animated(item):
     modo_item = modo.LocatorSuperType(item)
-    if modo_item.position.channel('pos.X').isAnimated:
-        return True
-    if modo_item.position.channel('pos.Y').isAnimated:
-        return True
-    if modo_item.position.channel('pos.Z').isAnimated:
-        return True
+    for transform in modo_item.transforms:
+        if transform.type == 'translation':
+            if transform_is_animated(transform.x):
+                return True
+            if transform_is_animated(transform.y):
+                return True
+            if transform_is_animated(transform.z):
+                return True
     return False
 
 def rotation_is_animated(item):
     modo_item = modo.LocatorSuperType(item)
-    if modo_item.rotation.channel('rot.X').isAnimated:
-        return True
-    if modo_item.rotation.channel('rot.Y').isAnimated:
-        return True
-    if modo_item.rotation.channel('rot.Z').isAnimated:
-        return True
+    for transform in modo_item.transforms:
+        if transform.type == 'rotation':
+            if transform_is_animated(transform.x):
+                return True
+            if transform_is_animated(transform.y):
+                return True
+            if transform_is_animated(transform.z):
+                return True
     return False
 
 def scale_is_animated(item):
     modo_item = modo.LocatorSuperType(item)
-    if modo_item.scale.channel('scl.X').isAnimated:
-        return True
-    if modo_item.scale.channel('scl.Y').isAnimated:
-        return True
-    if modo_item.scale.channel('scl.Z').isAnimated:
-        return True
+    for transform in modo_item.transforms:
+        if transform.type == 'scale':
+            if transform_is_animated(transform.x):
+                return True
+            if transform_is_animated(transform.y):
+                return True
+            if transform_is_animated(transform.z):
+                return True
     return False
 
 
