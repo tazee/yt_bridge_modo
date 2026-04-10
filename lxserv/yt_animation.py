@@ -18,6 +18,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 '''
 
+from math import pi
 from webbrowser import get
 
 import lx
@@ -260,12 +261,6 @@ def get_keyframes(clip, envelope):
 
 def transform_is_animated(transform):
     return transform.isAnimated
-    '''
-    envelope = get_evenvelope(transform)
-    if envelope is None:
-        return False
-    return len(envelope.keyframes) > 1
-    '''
 
 def position_is_animated(item):
     modo_item = modo.LocatorSuperType(item)
@@ -313,6 +308,10 @@ def paste(clip, obj_data):
     modo_item = modo.LocatorSuperType(clip.item)
     fps = animation.get('fps', 24)
     fcurves = animation.get('fcurves', [])
+
+    #mat4 = modo.Matrix4()._matrix_calcRotation(-90.0*0.017453292519943295769236907684886, 0)
+    mat4 = modo.Matrix4().fromEuler((-90.0*0.017453292519943295769236907684886, 0, 0), order='zxy')
+    print(f"mat {mat4}")
 
     for fcurve in fcurves:
         channel = fcurve.get('channel', '')
