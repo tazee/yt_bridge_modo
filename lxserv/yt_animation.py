@@ -310,14 +310,16 @@ def paste(clip, obj_data):
     fcurves = animation.get('fcurves', [])
 
     #mat4 = modo.Matrix4()._matrix_calcRotation(-90.0*0.017453292519943295769236907684886, 0)
-    mat4 = modo.Matrix4().fromEuler((-90.0*0.017453292519943295769236907684886, 0, 0), order='zxy')
-    print(f"mat {mat4}")
+    #mat4 = modo.Matrix4().fromEuler((-90.0*0.017453292519943295769236907684886, 0, 0), order='zxy')
+    #print(f"mat {mat4}")
+    print(f"PASTE animation {clip.item.name}")
 
     for fcurve in fcurves:
         channel = fcurve.get('channel', '')
         data_path = fcurve.get('data_path', '')
         index = fcurve.get('array_index', '')
         rotation_order = fcurve.get('rotation_order', clip.getRotOrder())
+        print(f"fcurve channel {channel} data_path {data_path} index {index} rotation_order {rotation_order}")
 
         # keyframe fcurves
         if channel == data_path:
@@ -380,8 +382,6 @@ def paste(clip, obj_data):
                         val = yt_xfrm.convert_rotation_euler(clip, obj_data, val, rotation_order)
                         time = frame / fps
                         transform.set(val, time=time, key=True)
-                    order = transform.channel('order')
-                    order.set(rotation_order)
                 elif channel == 'rotation_quaternion':
                     transform = modo_item.rotation
                     for key in fcurve.get('keyframes', []):
@@ -389,9 +389,13 @@ def paste(clip, obj_data):
                         val = key.get('value', [1.0, 0.0, 0.0, 0.0])
                         w, x, y, z = val
                         quat = modo.Quaternion((x, y, z, w))
-                        val = yt_xfrm.convert_rotation_quat(clip, obj_data, quat)
+                        quat = yt_xfrm.convert_rotation_quat(clip, obj_data, quat)
+                        mat3 = quat.toMatrix3()
+                        val = mat3.asEuler()
                         time = frame / fps
                         transform.set(val, time=time, key=True)
+                    #order = transform.channel('order')
+                    #order.set(rotation_order)
                 elif channel == 'scale':
                     transform = modo_item.scale
                     for key in fcurve.get('keyframes', []):
@@ -410,8 +414,6 @@ def paste(clip, obj_data):
                         val = yt_xfrm.convert_rotation_euler(clip, obj_data, val, rotation_order)
                         time = frame / fps
                         transform.set(val, time=time, key=True)
-                    order = transform.channel('order')
-                    order.set(rotation_order)
                 elif channel == 'postRotation':
                     transform = get_transform_item(clip, 'rotation', "PostRotation")
                     if transform is None:
@@ -422,6 +424,4 @@ def paste(clip, obj_data):
                         val = yt_xfrm.convert_rotation_euler(clip, obj_data, val, rotation_order)
                         time = frame / fps
                         transform.set(val, time=time, key=True)
-                    order = transform.channel('order')
-                    order.set(rotation_order)
 

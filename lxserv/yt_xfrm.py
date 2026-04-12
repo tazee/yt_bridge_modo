@@ -132,6 +132,7 @@ def convert_rotation_euler(clip, obj_data, vec, order):
     mat4 = modo.Matrix4.fromEuler(vec, order=order.lower())
     quat = modo.Quaternion()
     quat.fromMatrix4(mat4)
+    print(f"convert euler {vec} {order} quat {quat}")
     quat = convert_rotation_quat(clip, obj_data, quat)
     mat3 = quat.toMatrix3()
     angles = modo.Vector3(mat3.asEuler())
@@ -154,7 +155,10 @@ def convert_scale(clip, obj_data, vec):
     coord = clip.data.get('metadata', {}).get('coordinate_system', '').lower()
     if not coord:
         return modo.Vector3.Vector(vec)
-    mat3 = modo.Matrix3.fromScale(vec)
+    mat3 = modo.Matrix3()
+    mat3[0][0] = vec[0]
+    mat3[1][1] = vec[1]
+    mat3[2][2] = vec[2]
     mat3 = convert_matrix3_from_coord(mat3, coord)
     vec = [modo.Vector3(mat3[i]).length() for i in range(3)]
     return modo.Vector3(vec)
