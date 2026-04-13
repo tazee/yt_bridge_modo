@@ -38,7 +38,7 @@ def copy(clip, item):
     order = clip.getRotOrder()
 
     # check locator animation
-    use_skeleton = False
+    use_skeleton = True
 
     if item.isAnInstance:
         modo_item = modo.LocatorSuperType(item)
@@ -57,9 +57,6 @@ def copy(clip, item):
         print(f"Unsupported item type: {clip.itemType(item)}")
         return None
 
-    #pos = modo_item.position.get()
-    #scl = modo_item.scale.get()
-    #rot = modo_item.rotation.get()
     pos, scl, rot, order = yt_xfrm.get_item_transform(clip, modo_item)
     quat = modo.Quaternion()
     quat.fromMatrix4(modo.Matrix4().fromEuler(rot,order))

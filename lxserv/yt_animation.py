@@ -18,6 +18,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 '''
 
+from ast import mod
 from math import pi
 from webbrowser import get
 
@@ -43,9 +44,16 @@ def copy(clip, obj_data):
         'fcurves': [],
     }
 
-    is_pos = position_is_animated(clip.item)
-    is_rot = rotation_is_animated(clip.item)
-    is_scl = scale_is_animated(clip.item)
+    # don't export animation for armature object if the root is skeleton root
+    if obj_data['type'] == 'ARMATURE' and clip.is_skeleton_root(clip.item):
+        is_pos = False
+        is_rot = False
+        is_scl = False
+    else:
+        is_pos = position_is_animated(clip.item)
+        is_rot = rotation_is_animated(clip.item)
+        is_scl = scale_is_animated(clip.item)
+
     #print(f"copy: item {clip.item.name} is_pos {is_pos} is_rot {is_rot} is_scl {is_scl}")
     '''
     if 'mixa' in modo_item.name:
@@ -76,6 +84,9 @@ def copy(clip, obj_data):
         #export_keyframes(clip, basis, animation, modo_item, 'rotation_quaternion')
     if is_scl:
         export_keyframes(clip, animation, modo_item, 'scale')
+
+#    if obj_data['type'] == 'ARMATURE':
+#        export_bones(clip, animation, modo_item)
 
     if len(animation['fcurves']) == 0:
         return None
@@ -425,3 +436,84 @@ def paste(clip, obj_data):
                         time = frame / fps
                         transform.set(val, time=time, key=True)
 
+
+# Bone Animation
+def export_bones(clip, animation, item):
+    for bone_name, tail_name in clip.bone_pairs.items():
+        bone_item = get_bone_item(clip, bone_name)
+        if bone_item is None:
+            continue
+        tail_item = get_bone_item(clip, tail_name)
+        if tail_item is None:
+            continue
+        fcurve_loc = {
+            'channel': 'location',
+            'data_path': f"pose.bones[\"{bone_name}\"].location",
+            'array_index': -1,
+            'keyframes': []
+        }
+        fcurve_rot = {
+            'channel': 'rotation_quaternion',
+            'data_path': f"pose.bones[\"{bone_name}\"].rotation_quaternion",
+            'array_index': -1,
+            'keyframes': []
+        }
+        fcurve_scl = {
+            'channel': 'scale',
+            'data_path': f"pose.bones[\"{bone_name}\"].scale",
+            'array_index': -1,
+            'keyframes': []
+        }
+        rest_matrix = yt_xfrm.get_item_local_matrix(clip, bone_item, time=0.0)
+        rest_inverted = rest_matrix.inverted()
+        rest_loc = rest_matrix.position
+        print(f"BONE {bone_name} REST {rest_loc} {rest_matrix}")
+        frames = get_envelope_frames(clip, bone_item)
+        for frame in frames:
+            time = frame / clip.scene.fps
+            local = yt_xfrm.get_item_local_matrix(clip, bone_item, time=time)
+            print(f"[{frame}] LOCAL {local.position} {local}")
+            pose = rest_inverted * local
+            loc = modo.Vector3(local.position) - modo.Vector3(rest_loc)
+            print(f"POSE_ {loc} {pose}")
+            scl = [modo.Vector3(pose[i]).length() for i in range(3)]
+            mat = pose.asRotateMatrix()
+            #loc = yt_xfrm.mat3_mul_vec3(mat.inverted(), loc)
+            quat = modo.Quaternion()
+            quat.fromMatrix3(mat)
+            key = {
+                'frame': frame,
+            }
+            #print(f"BONE {bone_name} frame = {frame} loc = {loc} quat = {quat} scl = {scl}")
+            key['value'] = list(loc)
+            fcurve_loc['keyframes'].append(key.copy())
+            key['value'] = [quat[3], quat[0], quat[1], quat[2]]
+            fcurve_rot['keyframes'].append(key.copy())
+            key['value'] = list(scl)
+            fcurve_scl['keyframes'].append(key.copy())
+        if len(fcurve_loc['keyframes']) > 0:
+            animation['fcurves'].append(fcurve_loc)
+        if len(fcurve_rot['keyframes']) > 0:
+            animation['fcurves'].append(fcurve_rot)
+        if len(fcurve_scl['keyframes']) > 0:
+            animation['fcurves'].append(fcurve_scl)
+    return animation
+
+def make_bone_matrix(head, tail):
+    y = (tail - head).normalized()
+
+    tmp = modo.Vector3((0, 0, 1))
+    if abs(y.dot(tmp)) > 0.999:
+        tmp = modo.Vector3((1, 0, 0))
+
+    x = tmp.cross(y).normalized()
+    z = y.cross(x).normalized()
+
+    mat = modo.Matrix4((
+        (x.x, y.x, z.x, head.x),
+        (x.y, y.y, z.y, head.y),
+        (x.z, y.z, z.z, head.z),
+        (0,   0,   0,   1)
+    ))
+
+    return mat
