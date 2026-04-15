@@ -239,7 +239,6 @@ def paste_textures(clip, material, mask):
 def convert_colorspace_from(colorspace):
     if colorspace is None:
         return None
-    print(f"convert_colorspace_from {colorspace}")
     if 'sRGB' in colorspace:
         return 'sRGB'
     elif '(none)' in colorspace:

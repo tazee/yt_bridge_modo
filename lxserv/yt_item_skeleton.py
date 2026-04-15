@@ -168,7 +168,6 @@ def paste(clip, obj_data):
     bone_items = {}
     armature = obj_data.get('armature', [])
     bones = armature.get('bones', [])
-    print(f"Armature {clip.item.name} bones {len(bones)}")
     if len(bones) == 0:
         return None
 
@@ -364,7 +363,6 @@ def setup_deformers(clip):
     if setup_mode == False:
         lx.eval("anim.setup on")
 
-    print(f"setup_deformers setup {setup_mode}")
     for obj_data in clip.data.get('objects', []):
         type = obj_data.get('type', '')
         if type != 'ARMATURE':
@@ -374,7 +372,6 @@ def setup_deformers(clip):
             continue
         mesh_name = data['mesh']
         mesh_item = clip.lookup_item(mesh_name, lx.symbol.sITYPE_MESH, source_only=False)
-        print(f"setup_deformers {mesh_name} {mesh_item}")
         if mesh_item is None:
             continue
         graph = mesh_item.itemGraph(lx.symbol.sGRAPH_DEFORMERS)

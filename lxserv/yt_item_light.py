@@ -147,7 +147,6 @@ def setup_item(clip, obj_data):
     clip.source_item = clip.lookup_item(name, lx.symbol.sITYPE_LIGHT, super_type_test=True)
 
     inst_item = clip.get_indexed_item(linked_index)
-    print(f"setup_item: {name} new_obj {clip.new_obj} dup_obj {clip.dup_obj} source_item {clip.source_item} inst_item {inst_item}")
     if clip.new_obj == True or clip.source_item is None or inst_item is not None:
         if inst_item is not None:
             clip.item = clip.scene.duplicateItem(inst_item, instance=True)
@@ -158,7 +157,6 @@ def setup_item(clip, obj_data):
     clip.scene.select(clip.item)
 
     # オブジェクトリストに追加
-    print(f"Add item {clip.item.name} to items list {len(clip.items)}")
     clip.items.append(clip.item)
 
     # トランスフォームデータを新しいオブジェクトにコピーする

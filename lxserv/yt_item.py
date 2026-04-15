@@ -29,6 +29,7 @@ import yt_item_camera
 import yt_item_light
 import yt_item_locator
 import yt_item_skeleton
+import yt_item_trisurf
 import yt_animation
 import yt_xfrm
 
@@ -53,6 +54,8 @@ def copy(clip, item):
         if use_skeleton:
             if clip.is_skeleton_child(item):
                 return None
+    elif clip.itemTypeTest(item, lx.symbol.sITYPE_TRISURF):
+        modo_item = modo.LocatorSuperType(item)
     else:
         print(f"Unsupported item type: {clip.itemType(item)}")
         return None
@@ -80,6 +83,8 @@ def copy(clip, item):
             source = modo.Item(source)
             if clip.itemTypeTest(source, lx.symbol.sITYPE_MESH):
                 obj_data['type'] = 'MESH'
+            elif clip.itemTypeTest(source, lx.symbol.sITYPE_TRISURF):
+                obj_data['type'] = 'MESH'
             elif clip.itemTypeTest(source, lx.symbol.sITYPE_CAMERA):
                 obj_data['type'] = 'CAMERA'
             elif clip.itemTypeTest(source, lx.symbol.sITYPE_LIGHT):
@@ -96,6 +101,8 @@ def copy(clip, item):
     if clip.itemTypeTest(item, lx.symbol.sITYPE_MESH):
         yt_item_mesh.copy(clip, obj_data)
         yt_item_curve.copy(clip, obj_data)
+    elif clip.itemTypeTest(item, lx.symbol.sITYPE_TRISURF):
+        yt_item_trisurf.copy(clip, obj_data)
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_CAMERA):
         yt_item_camera.copy(clip, obj_data)
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_LIGHT):
@@ -103,7 +110,6 @@ def copy(clip, item):
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_LOCATOR):
         if use_skeleton:
             if clip.is_skeleton_root(item):
-                print(f"** skeleton root {item.name} {clip.is_skeleton_root(item)}")
                 yt_item_skeleton.copy(clip, obj_data)
             else:
                 yt_item_locator.copy(clip, obj_data)
@@ -120,8 +126,6 @@ def copy(clip, item):
 
 # Paste object data of clipboard to Modo object
 def paste(clip, obj_data):
-    print(f"paste: to items list {len(clip.items)}")
-
     clip.coord = clip.data.get('metadata', {}).get('coordinate_system', '').lower()
     clip.unit_scale = float(clip.data.get('metadata', {}).get('unit_scale', 1.0))
     clip.base_dir = clip.data.get('metadata', {}).get('custom', {}).get('base_dir', None)
@@ -160,7 +164,6 @@ def copy_parents(clip):
 
 # Set parent object
 def paste_parents(clip):
-    print(f"paste_parents: {len(clip.items)} items {len(clip.data.get('objects', []))} data")
     for i, obj_data in enumerate(clip.data.get('objects', [])):
         parent_index = obj_data.get('parent', None)
         if parent_index is not None and parent_index != i:
@@ -169,7 +172,6 @@ def paste_parents(clip):
             for item in clip.items:
                 modo_item = modo.Item(item)
                 if modo_item.name == parent_name:
-                    print(f"Set parent of {clip.items[i].UniqueName()} to {modo_item.name}")
                     clip.items[i].setParent(newParent=item)
                     break
 
@@ -187,11 +189,9 @@ def get_armature_source(clip, obj_data, name):
 # Duplicate objects
 def duplicate(clip, objects):
     items = {}
-    print(f"duplicate: {len(objects)} objects")
     for obj_data in objects:
         type = obj_data.get('type', '')
         name = obj_data.get('name', '')
-        print(f"duplicate: {type} {name}")
         if type not in clip.import_types:
             continue
         source_item = None

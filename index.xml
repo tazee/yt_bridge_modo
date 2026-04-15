@@ -20,6 +20,7 @@
 		<source target="yt_bridge_modo/lxserv/yt_item_light.py">lxserv/yt_item_light.py</source>
 		<source target="yt_bridge_modo/lxserv/yt_item_mesh.py">lxserv/yt_item_mesh.py</source>
 		<source target="yt_bridge_modo/lxserv/yt_item_skeleton.py">lxserv/yt_item_skeleton.py</source>
+		<source target="yt_bridge_modo/lxserv/yt_item_trisurf.py">lxserv/yt_item_trisurf.py</source>
 		<source target="yt_bridge_modo/lxserv/yt_util.py">lxserv/yt_util.py</source>
 		<source target="yt_bridge_modo/lxserv/yt_xfrm.py">lxserv/yt_xfrm.py</source>
 		<source target="yt_bridge_modo/lxserv/yt_materials.py">lxserv/yt_materials.py</source>

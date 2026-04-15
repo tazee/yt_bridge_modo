@@ -18,6 +18,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 '''
 
+from re import M
+
 import lx
 import lxu
 import modo
@@ -132,7 +134,6 @@ def convert_rotation_euler(clip, obj_data, vec, order):
     mat4 = modo.Matrix4.fromEuler(vec, order=order.lower())
     quat = modo.Quaternion()
     quat.fromMatrix4(mat4)
-    print(f"convert euler {vec} {order} quat {quat}")
     quat = convert_rotation_quat(clip, obj_data, quat)
     mat3 = quat.toMatrix3()
     angles = modo.Vector3(mat3.asEuler())
@@ -245,7 +246,6 @@ def set_object_transform(clip, obj_data):
         modo_item.position.set(pos)
         modo_item.scale.set(scl)
         modo_item.rotation.set(rot_mat.asEuler())
-        print(f"rot_mat {rot_mat} euler {rot_mat.asEuler()}")
 
 def get_view_basis_matrix(clip, obj_data):
     if 'view_basis_matrix' not in obj_data:
@@ -283,6 +283,14 @@ def get_item_world_matrix(clip, item, time=None):
     M4 = lxu.object.Matrix(valObj)
     M = M4.Get4()
     return modo.Matrix4(M)
+
+def get_item_local_position(clip, item, time=None):
+    M = get_item_local_matrix(clip, item, time=time)
+    return modo.Vector3(M.position)
+
+def get_item_world_position(clip, item, time=None):
+    M = get_item_world_matrix(clip, item, time=time)
+    return modo.Vector3(M.position)
 
 def get_item_transform(clip, item, time=None):
     modo_item = modo.LocatorSuperType(item)
