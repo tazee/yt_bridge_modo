@@ -60,7 +60,7 @@ class FormatPopup(lxifc.UIValueHints):
 class BridgePersistData(object):
     def __init__(self):
         self.format = None
-        self.format_val = 'TEXT'
+        self.format_val = 'BINARY'
         self.push_objects = None
         self.push_objects_val = 'ALL'
         self.push_animation = None
