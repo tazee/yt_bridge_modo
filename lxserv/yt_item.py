@@ -34,7 +34,7 @@ import yt_animation
 import yt_xfrm
 
 # Copy Modo item into clipboard
-def copy(clip, item):
+def copy(clip, item, curve=False):
     clip.item = item
     order = clip.getRotOrder()
 
@@ -98,23 +98,30 @@ def copy(clip, item):
             return obj_data
         return None
 
+    result = False
+
     if clip.itemTypeTest(item, lx.symbol.sITYPE_MESH):
-        yt_item_mesh.copy(clip, obj_data)
-        yt_item_curve.copy(clip, obj_data)
+        if curve:
+            result = yt_item_curve.copy(clip, obj_data)
+        else:
+            result = yt_item_mesh.copy(clip, obj_data)
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_TRISURF):
-        yt_item_trisurf.copy(clip, obj_data)
+        result = yt_item_trisurf.copy(clip, obj_data)
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_CAMERA):
-        yt_item_camera.copy(clip, obj_data)
+        result = yt_item_camera.copy(clip, obj_data)
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_LIGHT):
-        yt_item_light.copy(clip, obj_data)
+        result = yt_item_light.copy(clip, obj_data)
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_LOCATOR):
         if use_skeleton:
             if clip.is_skeleton_root(item):
-                yt_item_skeleton.copy(clip, obj_data)
+                result = yt_item_skeleton.copy(clip, obj_data)
             else:
-                yt_item_locator.copy(clip, obj_data)
+                result = yt_item_locator.copy(clip, obj_data)
         else:
-            yt_item_locator.copy(clip, obj_data)
+            result = yt_item_locator.copy(clip, obj_data)
+
+    if result == False:
+        return None
 
     if obj_data['type'] == '':
         obj_data['type'] = 'EMPTY'

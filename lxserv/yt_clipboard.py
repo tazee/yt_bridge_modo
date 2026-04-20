@@ -117,6 +117,10 @@ class Clipboard:
             if obj_data is not None:
                 self.data['objects'].append(obj_data)
                 items.append(item)
+            if self.itemTypeTest(item, lx.symbol.sITYPE_MESH):
+                obj_data = yt_item.copy(self, item, curve=True)
+                if obj_data is not None:
+                    self.data['objects'].append(obj_data)
         self.items = items
         yt_item.copy_parents(self)
     

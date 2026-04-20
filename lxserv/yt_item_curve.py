@@ -129,6 +129,7 @@ def copy(clip, obj_data):
 
     data['splines'] = splines
 
+    obj_data['name'] = clip.item.name + '_Curve'
     obj_data['type'] = 'CURVE'
     obj_data['curve'] = data
     return True
@@ -149,7 +150,6 @@ def paste(clip, obj_data):
         return
 
     layer_index = lookup_layer_index(clip.item, scan1)
-    print(f"paste: layer_index {layer_index} item {clip.item.Name()}")
 
     clip.mesh = lx.object.Mesh (scan1.MeshEdit (layer_index))
     clip.edge_accessor = lx.object.Edge (clip.mesh.EdgeAccessor ())
