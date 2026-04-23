@@ -20,7 +20,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 from ast import mod
 from math import pi
-from webbrowser import get
 
 import lx
 import lxu
@@ -199,27 +198,28 @@ def get_bone_item(clip, bone_name):
             return item
     return None
 
-def get_envelope_frames(clip, item):
+def get_envelope_frames(clip, items):
     if clip.bake_keyframes:
         frame_start, frame_end = clip.scene.sceneRange
         return [frame for frame in range(frame_start, frame_end + 1)]
     else:
         frames = set()
-        if item is None:
+        if items is None:
             return []
-        try:
+        for item in items:
             for transform in item.transforms:
-                envelopes = [
-                    get_evenvelope(transform.x),
-                    get_evenvelope(transform.y),
-                    get_evenvelope(transform.z)
-                ]
+                try:
+                    envelopes = [
+                        get_evenvelope(transform.x),
+                        get_evenvelope(transform.y),
+                        get_evenvelope(transform.z)
+                    ]
+                except Exception as e:
+                    pass
                 for envelope in envelopes:
                     if envelope is not None:
                         for time, value in envelope.keyframes:
                             frames.add(int(time * clip.scene.fps))
-        except Exception as e:
-            pass
         return sorted(list(frames))
 
 def get_envelope_frames1(clip, transform):
@@ -433,7 +433,9 @@ def paste(clip, obj_data):
 
 
 # Bone Animation
-def export_bones(clip, animation, item):
+def export_bones(clip, obj_data, animation, item):
+    bone_nodes = {}
+    bone_items = []
     for bone_name, tail_name in clip.bone_pairs.items():
         bone_item = get_bone_item(clip, bone_name)
         if bone_item is None:
@@ -441,7 +443,24 @@ def export_bones(clip, animation, item):
         tail_item = get_bone_item(clip, tail_name)
         if tail_item is None:
             continue
-        print(f"BONE {bone_name} TAIL {tail_name}")
+        if bone_item not in bone_items:
+            bone_items.append(bone_item)
+        if tail_item not in bone_items:
+            bone_items.append(tail_item)
+        rest_local_matrix = yt_xfrm.get_item_local_matrix(clip, bone_item, time=0.0)
+        loc, quat, length = yt_xfrm.get_bone_transform(clip, bone_item, tail_item, time=0.0)
+        vec = yt_xfrm.get_bone_vector(clip, bone_item, tail_item, time=0.0)
+        connected = use_connect(obj_data, bone_name)
+        bone_nodes[bone_name] = (bone_item, tail_item, loc, quat, length, rest_local_matrix, connected, vec)
+        #print(f"REST   BONE {bone_name} VEC {vec} QUAT {quat} LENGTH {length} connected {connected}")
+
+    frames = get_envelope_frames(clip, bone_items)
+    for bone_name, bone_node in bone_nodes.items():
+        bone_item, tail_item, rest_position, rest_quat, rest_length, rest_local_matrix, connected, vec = bone_node
+        rest_local_inverted = rest_local_matrix.inverted()
+        bone_rest_inverted = rest_quat.toMatrix4().asRotateMatrix().inverted()
+        rest_length = vec.length()
+        rest_vector = vec.normal()
         fcurve_loc = {
             'channel': 'location',
             'data_path': f"pose.bones[\"{bone_name}\"].location",
@@ -460,39 +479,40 @@ def export_bones(clip, animation, item):
             'array_index': -1,
             'keyframes': []
         }
-        rest_matrix = yt_xfrm.get_item_local_matrix(clip, bone_item, time=0.0)
-        rest_inverted = rest_matrix.inverted()
-        #rest_loc = modo.Vector3(rest_matrix.position)
-        head_rest_loc = yt_xfrm.get_item_world_position(clip, bone_item, time=0.0)
-        tail_rest_loc = yt_xfrm.get_item_world_position(clip, tail_item, time=0.0)
-        bone_rest_matrix = make_bone_matrix(head_rest_loc, tail_rest_loc)
-        bone_rest_inverted = bone_rest_matrix.inverted()
-
-        frames = get_envelope_frames(clip, bone_item)
         for frame in frames:
             time = frame / clip.scene.fps
-            local = yt_xfrm.get_item_local_matrix(clip, bone_item, time=time)
-            print(f"[{frame}] LOCAL {local.position} {local}")
-            pose = rest_inverted * local
-            mat = pose.asRotateMatrix()
-            quat = modo.Quaternion()
-            quat.fromMatrix3(mat)
-            #loc = modo.Vector3(local.position) - modo.Vector3(rest_loc)
-            #scl = [modo.Vector3(pose[i]).length() for i in range(3)]
-            head_loc = yt_xfrm.get_item_world_position(clip, bone_item, time=time)
-            loc = head_loc - head_rest_loc
-            loc = modo.Vector3(pose.position)
-            loc = yt_xfrm.mat3_mul_vec3(bone_rest_inverted, loc)
-            key = {
-                'frame': frame,
-            }
-            #print(f"BONE {bone_name} frame = {frame} loc = {loc} quat = {quat} scl = {scl}")
-            key['value'] = list(loc)
-            fcurve_loc['keyframes'].append(key.copy())
-            key['value'] = [quat[3], quat[0], quat[1], quat[2]]
-            fcurve_rot['keyframes'].append(key.copy())
-            #key['value'] = list(scl)
-            #fcurve_scl['keyframes'].append(key.copy())
+            #time = 0.0
+            loc, quat, length = yt_xfrm.get_bone_transform(clip, bone_item, tail_item, time=time)
+            vec = yt_xfrm.get_bone_vector(clip, bone_item, tail_item, time=time)
+            target_length = vec.length()
+            target_vector = vec.normal()
+            print(f"[{frame}] TARGET BONE {bone_name} VEC {vec} REST_VEC {rest_vector} LENGTH {length}")
+            target_local_matrix = yt_xfrm.get_item_local_matrix(clip, bone_item, time=time)
+
+            pose = rest_local_inverted * target_local_matrix
+
+            if connected:
+                quat = yt_xfrm.vector_rotation(rest_vector, target_vector)
+                print(f"quaternion {quat} from pose {pose}")
+                key = {
+                    'frame': frame,
+                    'value': [quat[3], quat[0], quat[1], quat[2]]
+                }
+                fcurve_rot['keyframes'].append(key.copy())
+
+                scale = target_length / rest_length if rest_length != 0.0 else 1.0
+                key = {
+                    'frame': frame,
+                    'value': [1.0, 1.0, scale]
+                }
+                #fcurve_scl['keyframes'].append(key.copy())
+            else:
+                loc = yt_xfrm.mat3_mul_vec3(bone_rest_inverted, pose.position)
+                key = {
+                    'frame': frame,
+                    'value': list(loc)
+                }
+                fcurve_loc['keyframes'].append(key.copy())
         if len(fcurve_loc['keyframes']) > 0:
             animation['fcurves'].append(fcurve_loc)
         if len(fcurve_rot['keyframes']) > 0:
@@ -500,6 +520,20 @@ def export_bones(clip, animation, item):
         if len(fcurve_scl['keyframes']) > 0:
             animation['fcurves'].append(fcurve_scl)
     return animation
+
+def use_connect(obj_data, bone_name):
+    armature = obj_data.get('armature', None)
+    if armature is None:
+        return False
+    bones = armature.get('bones', {})
+    bone = bones.get(bone_name, None)
+    if bone is None:
+        return False
+    edit = bone.get('edit', None)
+    if edit is None:
+        return False
+    return edit.get('use_connect', False)
+
 
 def make_bone_matrix(head, tail):
     z = (head - tail).normal()

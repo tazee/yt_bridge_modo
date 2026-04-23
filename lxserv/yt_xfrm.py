@@ -25,6 +25,8 @@ import lxu
 import modo
 import math
 
+import yt_util
+
 
 # ---------- (the other utility functions are the same as in the v1.5 code) ----------
 # For brevity, core functions (coordinate conversion, material helpers, gatherers, etc.)
@@ -337,4 +339,82 @@ def get_item_quaternion(clip, item, time=None):
     _, _, rot, order = get_item_transform(clip, item, time=time)
     quat = modo.Quaternion()
     quat.fromMatrix4(modo.Matrix4().fromEuler(rot,order))
+    return quat
+
+
+def make_bone_matrix(head, tail):
+    z = (head - tail).normal()
+
+    tmp = modo.Vector3((1, 0, 0))
+    if abs(z.dot(tmp)) > 0.999:
+        tmp = modo.Vector3((0, 1, 0))
+
+    y = z.cross(tmp).normal()
+    x = y.cross(z).normal()
+
+    mat = modo.Matrix3((
+        (x.x, y.x, z.x),
+        (x.y, y.y, z.y),
+        (x.z, y.z, z.z),
+    ))
+
+    quat = modo.Quaternion()
+    quat.fromMatrix3(mat)
+    return quat
+
+def get_bone_transform(clip, bone_item, tail_item, time=None):
+    head_world = get_item_world_position(clip, bone_item, time=time)
+    tail_world = get_item_world_position(clip, tail_item, time=time)
+    quat = make_bone_matrix(head_world, tail_world)
+    return head_world, quat, (tail_world - head_world).length()
+
+def get_bone_vector(clip, bone_item, tail_item, time=None):
+    #head = get_item_local_position(clip, bone_item, time=time)
+    tail = get_item_local_position(clip, tail_item, time=time)
+    #local_matrix = get_item_local_matrix(clip, bone_item, time=time)
+    #tail.mulByMatrixAsPoint(local_matrix)
+    #pos = bone_item.position.get(time=time)
+    rot = bone_item.rotation.get(time=time)
+    local_matrix = modo.Matrix4().fromEuler(rot)
+    tail.mulByMatrixAsPoint(local_matrix.inverted())
+    #print(f"get_bone_vector {bone_item.name} rot {rot}")
+    return tail
+
+def matrix4_compose(translation, rotation_quat, scale):
+    mat4 = rotation_quat.toMatrix4()
+    for i in range(3):
+        for j in range(3):
+            mat4[i][j] = mat4[i][j] * scale[i]
+    mat4.position = translation
+    return mat4
+
+def quat_mul_vec3(q, v):
+    M = q.toMatrix3()
+    return mat3_mul_vec3(M, v)
+
+def vector_rotation(v0, v1):
+    v0 = v0.normal()
+    v1 = v1.normal()
+    
+    dot = v0.dot(v1)
+    eps = 1e-6
+
+    if dot > (1.0 - eps):
+        return modo.Quaternion()
+    elif dot < (-1.0 + eps):
+        ortho = modo.Vector3((1, 0, 0))
+        if abs(v0.dot(ortho)) > (1.0 - eps):
+            ortho = modo.Vector3((0, 1, 0))
+        axis = v0.cross(ortho).normal()
+        quat = modo.Quaternion((axis[0], axis[1], axis[2], math.pi))
+    else:
+        axis = v0.cross(v1).normal()
+        w = 1.0 + dot
+        quat = modo.Quaternion((axis[0], axis[1], axis[2], w))
+        #print(f"vector_rotation: quat {quat} len {quat.length()}")
+        mag = quat.length()
+        if mag > 0.0:
+            quat = modo.Quaternion((quat[0]/mag, quat[1]/mag, quat[2]/mag, quat[3]/mag))
+        else:
+            quat = modo.Quaternion()
     return quat
