@@ -75,7 +75,9 @@ def copy(clip, obj_data):
         clip.selType = lx.symbol.iSEL_POLYGON
 
     if len(clip.polygon_ids) == 0:
-        return False
+        obj_data['type'] = 'MESH'
+        obj_data['mesh'] = {}
+        return True
 
     # store all vertex maps
     setup_vmap_ids(clip)

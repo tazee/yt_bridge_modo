@@ -49,6 +49,8 @@ def copy(clip, item, curve=False):
         modo_item = modo.Camera(item)
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_LIGHT):
         modo_item = modo.Light(item)
+    elif clip.itemTypeTest(item, lx.symbol.sITYPE_GROUPLOCATOR):
+        modo_item = modo.LocatorSuperType(item)
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_LOCATOR):
         modo_item = modo.LocatorSuperType(item)
         if use_skeleton:
@@ -111,6 +113,8 @@ def copy(clip, item, curve=False):
         result = yt_item_camera.copy(clip, obj_data)
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_LIGHT):
         result = yt_item_light.copy(clip, obj_data)
+    elif clip.itemTypeTest(item, lx.symbol.sITYPE_GROUPLOCATOR):
+        result = yt_item_locator.copy(clip, obj_data)
     elif clip.itemTypeTest(item, lx.symbol.sITYPE_LOCATOR):
         if use_skeleton:
             if clip.is_skeleton_root(item):
@@ -242,3 +246,21 @@ def duplicate(clip, objects):
     for _, (source_item, dupl_item) in items.items():
         if dupl_item.parent is None:
             lx.eval('layer.setVisibility %s 0' % dupl_item.Ident())
+
+def get_instance_sources(clip):
+    sources = []
+    for item in clip.scene.items():
+        modo_item = modo.Item(item)
+        if modo_item.isAnInstance:
+            graph = item.itemGraph('source')
+            for source in graph.forward():
+                source = modo.Item(source)
+                sources.append(source)
+    sources = list(set(sources))
+    for i in range(len(sources)):
+        item = sources[i]
+        while item.parent is not None:
+            item = item.parent
+            sources.append(item)
+    sources = list(set(sources))
+    return sources

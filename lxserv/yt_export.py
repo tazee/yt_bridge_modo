@@ -23,6 +23,7 @@ import modo
 import pathlib
 
 import yt_clipboard
+import yt_item
 
 class BridgeExport(lxu.command.BasicCommand):
 
@@ -56,6 +57,8 @@ class BridgeExport(lxu.command.BasicCommand):
         clip = yt_clipboard.Clipboard()
 
         push_objects = lx.eval("yt_bridge.settings push_objects:?")
+    
+        sources = yt_item.get_instance_sources(clip)
 
         items = []
         for item in clip.scene.items():
@@ -65,7 +68,8 @@ class BridgeExport(lxu.command.BasicCommand):
             ident = lx.object.Item(item).Ident()
             vis = lx.eval(f'layer.setVisibility {ident} ?')
             if vis == 0:
-                continue
+                if item not in sources:
+                    continue
             if push_objects == 'ALL_MESHES' or push_objects == 'SELECTED_FACES':
                 if modo_item.type != lx.symbol.sITYPE_MESH:
                     continue

@@ -126,11 +126,12 @@ def copy_textures(clip, material):
                     uvmap = channel.get()
                     texture['uv_map'] = uvmap
                 # Video Still (image file)
-                elif it.type == 'videoStill':
+                elif it.type == 'videoStill' or  it.type == 'videoBlank':
                     channel = it.channel("filename")
                     if channel is None:
                         continue
                     filename = channel.get()
+                    print(f"image filename {filename}")
                     texture['image'] = filename
                     channel = it.channel("colorspace")
                     if channel is None:

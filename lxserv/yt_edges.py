@@ -52,7 +52,8 @@ def copy(clip):
             if e.MapEvaluate(id_subdiv, storageBuffer) == True:
                 w = storageBuffer.get()
                 # Blender's edge crease = sqrt (w) (See Blender's FBX importer)
-                crease_edges[i] = math.sqrt(w[0])
+                if w[0] > 0.0:
+                    crease_edges[i] = math.sqrt(w[0])
     # uv seam edges
     seam_edges = [False] * clip.mesh.EdgeCount()
     if id_seam is not None:
