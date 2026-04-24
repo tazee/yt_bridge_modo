@@ -222,7 +222,6 @@ def duplicate(clip, objects):
                 name = source_item.name
         else:
             continue
-        print(f"source_item {source_item} name {name} type {type}")
         if source_item is None:
             continue
         dupl_item = clip.scene.duplicateItem(source_item)
