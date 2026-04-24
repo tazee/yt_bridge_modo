@@ -131,7 +131,6 @@ def copy_textures(clip, material):
                     if channel is None:
                         continue
                     filename = channel.get()
-                    print(f"image filename {filename}")
                     texture['image'] = filename
                     channel = it.channel("colorspace")
                     if channel is None:
