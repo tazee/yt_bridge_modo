@@ -131,7 +131,9 @@ def copy_textures(clip, material):
                     if channel is None:
                         continue
                     filename = channel.get()
-                    texture['image'] = filename
+                    fileSrv = lx.service.File()
+                    #print(f"image filename {filename} {fileSrv.ToLocalAlias(filename)}")
+                    texture['image'] = fileSrv.ToLocalAlias(filename)
                     channel = it.channel("colorspace")
                     if channel is None:
                         continue
