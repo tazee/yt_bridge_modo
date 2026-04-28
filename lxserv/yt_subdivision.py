@@ -24,17 +24,25 @@ import lx
 def copy(clip):
     if len(clip.polygon_ids) == 0:
         return None
-    count = 0
+    count_psub = 0
+    count_subd = 0
     for id in clip.polygon_ids:
         p = clip.Polygon(id)
         ptype = p.Type()
         if ptype == lx.symbol.iPTYP_PSUB:
-            count += 1
-    if count != len(clip.polygon_ids):
+            count_psub += 1
+        elif ptype == lx.symbol.iPTYP_SUBD:
+            count_subd += 1
+    print(f"[{clip.item.name}] count_psub: {count_psub}, count_subd: {count_subd} / {len(clip.polygon_ids)}")
+    if count_psub != len(clip.polygon_ids) and count_subd != len(clip.polygon_ids):
         return None
 
-    levels = lx.eval("mesh.psubSubdiv level:?")
-    render_levels = lx.eval("mesh.psubRenderSubdiv level:?")
+    if count_psub > 0:
+        levels = lx.eval("mesh.psubSubdiv level:?")
+        render_levels = lx.eval("mesh.psubRenderSubdiv level:?")
+    else:
+        levels = lx.eval("mesh.patchSubdiv level:?")
+        render_levels = lx.eval("mesh.renderSubdiv level:?")
     subdivision = {
         'levels': levels,
         'render_levels': render_levels,

@@ -108,6 +108,15 @@ class Clipboard:
         if items is not None:
             self.items = [item for item in items]
 
+        # visible hidden items
+        hidden_items = []
+        for item in self.items:
+            ident = lx.object.Item(item).Ident()
+            vis = lx.eval(f'layer.setVisibility {ident} ?')
+            if vis == 0:
+                lx.eval(f'layer.setVisibility {ident} 1')
+                hidden_items.append(item)
+
         self.bounding_box = self.calc_bounding_box(self.items)
 
         #print(f"copy: from items list {len(self.items)} animation {self.export_animation} bake_keyframes {self.bake_keyframes}")
@@ -123,6 +132,11 @@ class Clipboard:
                     self.data['objects'].append(obj_data)
         self.items = items
         yt_item.copy_parents(self)
+
+        # restore hidden items
+        for item in hidden_items:
+            ident = lx.object.Item(item).Ident()
+            lx.eval(f'layer.setVisibility {ident} 0')
     
     # The main function of Paste operation
     def paste(self):

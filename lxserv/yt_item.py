@@ -251,10 +251,12 @@ def get_instance_sources(clip):
     for item in clip.scene.items():
         modo_item = modo.Item(item)
         if modo_item.isAnInstance:
-            graph = item.itemGraph('source')
+            graph = item.itemGraph(lx.symbol.sGRAPH_SOURCE)
             for source in graph.forward():
                 source = modo.Item(source)
                 sources.append(source)
+        if clip.itemTypeTest(modo_item, lx.symbol.sITYPE_REPLICATOR):
+            get_replicator_sources(clip, item, sources)
     sources = list(set(sources))
     for i in range(len(sources)):
         item = sources[i]
@@ -263,3 +265,25 @@ def get_instance_sources(clip):
             sources.append(item)
     sources = list(set(sources))
     return sources
+
+def get_replicator_sources(clip, replicatorItem, sources):
+    chanRead = clip.scene.chanRead
+    items = []
+    graph = replicatorItem.itemGraph(lx.symbol.sGRAPH_PARTICLE)
+    for proto in graph.forward():
+        items.append(modo.Item(proto))
+    hierarchy = chanRead.Value(replicatorItem, replicatorItem.ChannelLookup('hierarchy'))
+    while True:
+        if len(items) == 0:
+            break
+        item = modo.Item(items.pop(0))
+        if item in sources:
+            continue
+        if item.type == lx.symbol.sITYPE_GROUP:
+            group_items = modo.Group(item).items
+            items.extend(group_items)
+        else:
+            sources.append(item)
+            if hierarchy == True:
+                children = item.children(recursive=False)
+                items.extend(children)

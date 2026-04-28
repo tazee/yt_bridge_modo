@@ -67,6 +67,8 @@ class BridgePersistData(object):
         self.push_animation_val = 0
         self.push_bake_keyframes = None
         self.push_bake_keyframes_val = 1
+        self.push_hidden = None
+        self.push_hidden_val = 0
         self.pull_as = None
         self.pull_as_val = 'NEW_OBJECTS'
         self.pull_mesh = None
@@ -120,6 +122,16 @@ class BridgePersistData(object):
         self.push_animation.Append()
         self.push_animation_val.SetInt(0, push_animation)
 
+    def get_push_hidden(self):
+        try:
+            return self.push_hidden_val.GetInt(0)
+        except:
+            return 0
+
+    def set_push_hidden(self, push_hidden):
+        self.push_hidden.Append()
+        self.push_hidden_val.SetInt(0, push_hidden)
+
     def get_push_bake_keyframes(self):
         try:
             return self.push_bake_keyframes_val.GetInt(0)
@@ -129,6 +141,16 @@ class BridgePersistData(object):
     def set_push_bake_keyframes(self, push_bake_keyframes):
         self.push_bake_keyframes.Append()
         self.push_bake_keyframes_val.SetInt(0, push_bake_keyframes)
+
+    def get_push_hidden(self):
+        try:
+            return self.push_hidden_val.GetInt(0)
+        except:
+            return 0
+
+    def set_push_hidden(self, push_hidden):
+        self.push_hidden.Append()
+        self.push_hidden_val.SetInt(0, push_hidden)
 
     def get_pull_as(self):
         try:
@@ -274,6 +296,11 @@ class VisBridgeSettings(lxifc.Visitor):
         persist_data.push_bake_keyframes = persist_svc.End ()
         persist_data.push_bake_keyframes_val = lx.object.Attributes (persist_data.push_bake_keyframes)
 
+        persist_svc.Start ("push_hidden", lx.symbol.i_PERSIST_ATOM)
+        persist_svc.AddValue (lx.symbol.sTYPE_BOOLEAN)
+        persist_data.push_hidden = persist_svc.End ()
+        persist_data.push_hidden_val = lx.object.Attributes (persist_data.push_hidden)
+
         persist_svc.Start("pull_as", lx.symbol.i_PERSIST_ATOM)
         persist_svc.AddValue(lx.symbol.sTYPE_STRING)
         persist_data.pull_as = persist_svc.End()
@@ -376,6 +403,8 @@ class CmdBridgeSettings(lxu.command.BasicCommand):
         self.basic_SetFlags(13, lx.symbol.fCMDARG_QUERY | lx.symbol.fCMDARG_OPTIONAL)
         self.dyna_Add('pull_animation', lx.symbol.sTYPE_BOOLEAN)
         self.basic_SetFlags(14, lx.symbol.fCMDARG_QUERY | lx.symbol.fCMDARG_OPTIONAL)
+        self.dyna_Add('push_hidden', lx.symbol.sTYPE_BOOLEAN)
+        self.basic_SetFlags(15, lx.symbol.fCMDARG_QUERY | lx.symbol.fCMDARG_OPTIONAL)
 
     def arg_UIHints(self, index, hints):
         if index == 0:
@@ -408,7 +437,8 @@ class CmdBridgeSettings(lxu.command.BasicCommand):
             hints.Label("Setup Skeleton Deformers")
         elif index == 14:
             hints.Label("Import Animation")
-
+        elif index == 15:
+            hints.Label("Push Hidden Items")
 
     def arg_UIValueHints(self, index):
         if index == 0:
@@ -450,7 +480,8 @@ class CmdBridgeSettings(lxu.command.BasicCommand):
             persist_data.set_pull_skeleton_deformer(self.dyna_Int(13))
         if self.dyna_IsSet(14):
             persist_data.set_pull_animation(self.dyna_Int(14))
-
+        if self.dyna_IsSet(15):
+            persist_data.set_push_hidden(self.dyna_Int(15))
     def cmd_Query(self,index,vaQuery):
         lx.out("YT-Bridge Settings: querying index %d" % index)
         va = lx.object.ValueArray()
@@ -485,6 +516,8 @@ class CmdBridgeSettings(lxu.command.BasicCommand):
             va.AddInt(persist_data.get_pull_skeleton_deformer())
         elif index == 14:
             va.AddInt(persist_data.get_pull_animation())
+        elif index == 15:
+            va.AddInt(persist_data.get_push_hidden())
         return lx.result.OK
 
 # bless the command to register it as a first class server (plugin)
