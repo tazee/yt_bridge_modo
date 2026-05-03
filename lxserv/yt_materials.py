@@ -246,7 +246,7 @@ def convert_colorspace_from(colorspace):
     elif '(none)' in colorspace:
         return 'Non-Color'
     else:
-        return 'Non-Color'
+        return None
 
 def convert_colorspace_to(colorspace):
     if colorspace is None:
@@ -256,4 +256,4 @@ def convert_colorspace_to(colorspace):
     elif 'Non-Color' in colorspace:
         return '(none)'
     else:
-        return '(none)'
+        return None

@@ -300,14 +300,17 @@ def get_item_transform(clip, item, time=None):
     nrot = 0
     nloc = 0
     nscl = 0
+    other = 0
     for transform in modo_item.transforms:
         if transform.type == 'rotation':
             nrot += 1
-        elif transform.type == 'location':
+        elif transform.type == 'translation':
             nloc += 1
         elif transform.type == 'scale':
             nscl += 1
-    if nrot < 2 and nloc < 2 and nscl < 2:
+        else:
+            other += 1
+    if nrot < 2 and nloc < 2 and nscl < 2 and other == 0:
         if time is not None:
             pos = modo_item.position.get(time)
             rot = modo_item.rotation.get(time)
