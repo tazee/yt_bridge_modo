@@ -50,9 +50,11 @@ def copy(clip):
         }
         mat_data['roughness'] = material.channel('rough').get()
         # extract texture data for the material
-        textures = copy_textures(clip, material)
+        textures, displacements = copy_textures(clip, material)
         if textures is not None:
             mat_data['textures'] = textures
+        if displacements is not None:
+            mat_data['displacements'] = displacements
         clip.materials.append(mat_data)
     if len(clip.materials) == 0:
         return None
@@ -70,6 +72,10 @@ def get_effect_name(clip, layer):
         return 'normal'
     elif effect == 'rough':
         return 'roughness'
+    elif effect == 'displace':
+        return 'displacement'
+    elif effect == 'vectorDisplace':
+        return 'vector_displacement'
     return effect
 
 def get_type_name(clip, type):
@@ -79,6 +85,10 @@ def get_type_name(clip, type):
         return 'normal'
     elif type == 'roughness':
         return 'rough'
+    elif type == 'displacement':
+        return 'displace'
+    elif type == 'vector_displacement':
+        return 'vectorDisplace'
     return type
 
 def get_imageMap_items(clip):
@@ -89,6 +99,7 @@ def copy_textures(clip, material):
     # mask item must be the parent of material
     mask = material.parent
     textures = []
+    displacements = []
     # iterate all child items under mask item
     if not mask:
         layers = get_imageMap_items(clip)
@@ -104,6 +115,7 @@ def copy_textures(clip, material):
             if effect is None:
                 continue
             texture = {
+                'name': layer.name,
                 'type': effect,
                 'uv_map': None,
                 'image': None
@@ -143,9 +155,9 @@ def copy_textures(clip, material):
 
             if texture['uv_map'] is not None and texture['image'] is not None:
                 textures.append(texture)
-    if len(textures) == 0:
-        return None
-    return textures
+    if len(textures) == 0 and len(displacements) == 0:
+        return None, None
+    return textures, displacements
 
 # Paste object data of clipboard to Modo object
 def paste(clip, materials):

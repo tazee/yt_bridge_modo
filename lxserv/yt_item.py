@@ -81,6 +81,7 @@ def copy(clip, item, curve=False):
 
     if item.isAnInstance:
         graph = item.itemGraph('source')
+        inst_source = None
         for source in graph.forward():
             source = modo.Item(source)
             if clip.itemTypeTest(source, lx.symbol.sITYPE_MESH):
@@ -96,33 +97,43 @@ def copy(clip, item, curve=False):
             else:
                 obj_data['type'] = 'EMPTY'
             index = clip.items.index(source) if source in clip.items else -1
-            obj_data['linked_index'] = index
-            return obj_data
-        return None
+            print(f"Instance [{index}] source {source.name} item {item.name} {obj_data['type']}")
+            if index >= 0:
+                obj_data['linked_index'] = index
+                return obj_data
+            else:
+                inst_source = source
+                break
+        if inst_source is None:
+            return None
+        else:
+            clip.item = inst_source
 
     result = False
 
-    if clip.itemTypeTest(item, lx.symbol.sITYPE_MESH):
+    if clip.itemTypeTest(clip.item, lx.symbol.sITYPE_MESH):
         if curve:
             result = yt_item_curve.copy(clip, obj_data)
         else:
             result = yt_item_mesh.copy(clip, obj_data)
-    elif clip.itemTypeTest(item, lx.symbol.sITYPE_TRISURF):
+    elif clip.itemTypeTest(clip.item, lx.symbol.sITYPE_TRISURF):
         result = yt_item_trisurf.copy(clip, obj_data)
-    elif clip.itemTypeTest(item, lx.symbol.sITYPE_CAMERA):
+    elif clip.itemTypeTest(clip.item, lx.symbol.sITYPE_CAMERA):
         result = yt_item_camera.copy(clip, obj_data)
-    elif clip.itemTypeTest(item, lx.symbol.sITYPE_LIGHT):
+    elif clip.itemTypeTest(clip.item, lx.symbol.sITYPE_LIGHT):
         result = yt_item_light.copy(clip, obj_data)
-    elif clip.itemTypeTest(item, lx.symbol.sITYPE_GROUPLOCATOR):
+    elif clip.itemTypeTest(clip.item, lx.symbol.sITYPE_GROUPLOCATOR):
         result = yt_item_locator.copy(clip, obj_data)
-    elif clip.itemTypeTest(item, lx.symbol.sITYPE_LOCATOR):
+    elif clip.itemTypeTest(clip.item, lx.symbol.sITYPE_LOCATOR):
         if use_skeleton:
-            if clip.is_skeleton_root(item):
+            if clip.is_skeleton_root(clip.item):
                 result = yt_item_skeleton.copy(clip, obj_data)
             else:
                 result = yt_item_locator.copy(clip, obj_data)
         else:
             result = yt_item_locator.copy(clip, obj_data)
+
+    clip.item = item
 
     if result == False:
         return None
