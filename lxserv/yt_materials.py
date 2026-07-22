@@ -50,11 +50,9 @@ def copy(clip):
         }
         mat_data['roughness'] = material.channel('rough').get()
         # extract texture data for the material
-        textures, displacements = copy_textures(clip, material)
+        textures = copy_textures(clip, material)
         if textures is not None:
             mat_data['textures'] = textures
-        if displacements is not None:
-            mat_data['displacements'] = displacements
         clip.materials.append(mat_data)
     if len(clip.materials) == 0:
         return None
@@ -99,7 +97,6 @@ def copy_textures(clip, material):
     # mask item must be the parent of material
     mask = material.parent
     textures = []
-    displacements = []
     # iterate all child items under mask item
     if not mask:
         layers = get_imageMap_items(clip)
@@ -155,9 +152,9 @@ def copy_textures(clip, material):
 
             if texture['uv_map'] is not None and texture['image'] is not None:
                 textures.append(texture)
-    if len(textures) == 0 and len(displacements) == 0:
-        return None, None
-    return textures, displacements
+    if len(textures) == 0:
+        return None
+    return textures
 
 # Paste object data of clipboard to Modo object
 def paste(clip, materials):

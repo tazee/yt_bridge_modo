@@ -44,8 +44,8 @@ def copy(clip):
         levels = lx.eval("mesh.patchSubdiv level:?")
         render_levels = lx.eval("mesh.renderSubdiv level:?")
     subdivision = {
-        'levels': levels,
-        'render_levels': render_levels,
+        'levels': levels if isinstance(levels, int) else levels[0],
+        'render_levels': render_levels if isinstance(render_levels, int) else render_levels[0],
     }
     return subdivision
 
